@@ -40,6 +40,18 @@ public sealed class FileEntryComparerTests
     }
 
     [Fact]
+    public void Date_sort_keeps_directories_by_name()
+    {
+        var old = new FileEntry { Name = "b", FullPath = "/b", IsDirectory = true, Modified = new DateTimeOffset(2020, 1, 1, 0, 0, 0, TimeSpan.Zero) };
+        var young = new FileEntry { Name = "a", FullPath = "/a", IsDirectory = true, Modified = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero) };
+        foreach (var direction in new[] { SortDirection.Ascending, SortDirection.Descending })
+        {
+            var sorted = new[] { old, young }.Order(new FileEntryComparer(new SortSpec(SortColumn.Modified, direction))).Select(e => e.Name);
+            sorted.Should().Equal("a", "b");
+        }
+    }
+
+    [Fact]
     public void Ties_on_size_stay_in_ascending_name_order_even_when_descending()
     {
         var items = new[] { File("c", 5), File("a", 5), File("b", 9) };

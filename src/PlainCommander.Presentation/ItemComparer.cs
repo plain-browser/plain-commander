@@ -5,8 +5,8 @@ using PlainCommander.Core.Sorting;
 namespace PlainCommander.Presentation;
 
 /// <summary>
-/// Orders panel rows. Like <see cref="FileEntryComparer"/>, plus what only rows know: measured folder sizes (sorting
-/// by size then orders folders by size too) and the detail column's values (files without one go last).
+/// Orders panel rows. Like <see cref="FileEntryComparer"/> (folders always A–Z), plus the detail column's values
+/// (files without one go last).
 /// </summary>
 internal sealed class ItemComparer(SortSpec spec, DetailColumn detail) : IComparer<FileItem>
 {
@@ -29,11 +29,6 @@ internal sealed class ItemComparer(SortSpec spec, DetailColumn detail) : ICompar
         if (group != 0 || x.Entry.IsParentLink)
         {
             return group;
-        }
-
-        if (spec.Column == SortColumn.Size && x.IsDirectory && x.DirectorySize is { } a && y.DirectorySize is { } b && a != b)
-        {
-            return spec.Direction == SortDirection.Descending ? b.CompareTo(a) : a.CompareTo(b);
         }
 
         if (spec.Column == SortColumn.Detail && !x.IsDirectory && detail != DetailColumn.None)

@@ -2,7 +2,7 @@ using PlainCommander.Core.Model;
 
 namespace PlainCommander.Core.Sorting;
 
-/// <summary>".." first, then directories, then files; within each group by the chosen column.</summary>
+/// <summary>".." first, then directories (always by name, A–Z), then files by the chosen column.</summary>
 public sealed class FileEntryComparer : IComparer<FileEntry>
 {
     private readonly SortSpec _spec;
@@ -37,6 +37,12 @@ public sealed class FileEntryComparer : IComparer<FileEntry>
             return group;
         }
 
+        // Directories ignore the sort column and direction: they always read A–Z.
+        if (x.IsDirectory)
+        {
+            return _names.Compare(x.Name, y.Name);
+        }
+
         var c = _spec.Column switch
         {
             SortColumn.Extension => _names.Compare(x.Extension, y.Extension),
@@ -47,8 +53,7 @@ public sealed class FileEntryComparer : IComparer<FileEntry>
             _ => _names.Compare(x.Name, y.Name),
         };
 
-        // Directories never reverse: they stay in ascending order whatever the direction.
-        if (_spec.Direction == SortDirection.Descending && !x.IsDirectory)
+        if (_spec.Direction == SortDirection.Descending)
         {
             c = -c;
         }

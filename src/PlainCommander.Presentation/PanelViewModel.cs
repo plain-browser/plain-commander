@@ -329,14 +329,6 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
                         Log.Debug(ex, "Cannot measure {Path}", folder.Entry.FullPath);
                     }
                 }
-
-                PostToUi(() =>
-                {
-                    if (!token.IsCancellationRequested && Sort.Column == SortColumn.Size)
-                    {
-                        _ = ApplySortAsync(Sort); // the folders take their places by size
-                    }
-                });
             },
             token);
     }
