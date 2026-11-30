@@ -1014,6 +1014,10 @@ nowych plików i zgłoszą „Not a Plain Commander encrypted file”).
 
 ### Etap 24 — `.pce` na S3: kontener rozłożony na obiekty — zrobiony 2026-11-20 (kroki 1–7), wydanie 1.16.0 przygotowane
 
+Wydanie 1.16.2 (2026-11-30, commit e1f1f6b + podniesienie wersji): w panelach foldery zawsze A–Z; kolumna
+i kierunek sortowania (data, rozmiar, rozszerzenie, atrybuty, szczegóły) porządkują tylko pliki. Folderów nie
+układa już zmierzony rozmiar. Notatki `docs/release-notes-1.16.2.md`, tekst Sklepu zaktualizowany.
+
 Wydanie 1.16.1 (2026-11-24, commit 7e866bf + podniesienie wersji): okno Ctrl+F ma osobny formularz S3 — dostawca
 (Amazon, R2, B2, Wasabi, własny serwer), region/adres, klucz dostępu i tajny (do Menedżera poświadczeń), kubełek
 + katalog. `S3Endpoints` w Core, `RemoteSite.Provider` (0 = z adresu, stare zapisy działają), testy
