@@ -521,7 +521,7 @@ z serwerem (Shift+F2), uprawnienia chmod (może w 8.1).
   zostało jeszcze przesłane). Wyszło jako rzadki błąd testu serwerowego.
 
 ### Etap 17 — archiwa przez 7-Zip: 7z, rar, iso i reszta — scalony do master 2026-11-05 (wydanie 1.8.0)
-- **Silnik 7-Zip** (`Core/Archives/SevenZip`): oficjalny `7z.dll` 26.05 (x64 i arm64 w `third_party/7-Zip`, skąd i jakie
+- **Silnik 7-Zip** (`Core/Archives/SevenZip`): oficjalny `7z.dll` 26.06 (x64 i arm64 w `third_party/7-Zip`, skąd i jakie
   sumy SHA-256 — `README.md` tam; licencja LGPL + unRAR obok programu jako `7-Zip-License.txt`). Interfejsy COM przez
   `[GeneratedComInterface]` (`SevenZipInterop`), formaty z `GetHandlerProperty2` (`SevenZipLibrary`), otwieranie po
   rozszerzeniu, potem po sygnaturze, dla `.exe` szukanie archiwum SFX (`SevenZipArchive`). Wieloczęściowe rar
@@ -1016,7 +1016,13 @@ nowych plików i zgłoszą „Not a Plain Commander encrypted file”).
 
 Wydanie 1.16.3 (2026-12-04, commit b303f71 + podniesienie wersji): w oknie wyszukiwania (Alt+F7) pojedynczy klik
 lub Enter na wyniku zamyka okno i stawia kursor na pliku w aktywnym panelu (wcześniej podwójny klik, okno zostawało).
-Trwające wyszukiwanie jest zatrzymywane. Notatki `docs/release-notes-1.16.3.md`, tekst Sklepu zaktualizowany.
+Trwające wyszukiwanie jest zatrzymywane. Po przeglądzie aplikacji w tym samym wydaniu: oba panele na jednym dysku
+pokazują to samo wolne miejsce (`PanelViewModel.ShareDriveState`, odczyt co 30 s i po powrocie do okna —
+`RefreshDriveSpaceAsync`; wcześniej C: pokazywał 147 i 144 GB), szybki podgląd zawija wiersze, README z bieżącą
+wersją. Aktualizacje: 7-Zip 26.06 (podatności), SDK 10.0.404 w `global.json` (runtime 10.0.15 w paczce, poprawki
+bezpieczeństwa), WinAppSDK 2.7.0, AWSSDK.S3 4.1.3.1, SSH.NET 2026.0.1, Serilog 4.4.2 + Sinks.File 8.0.0, CsWin32
+0.3.371, BuildTools 10.0.28000.3231, xunit 4.0.3. Testy Windows: Core 1149, Presentation 454, S3 na RustFS 10+3.
+Notatki `docs/release-notes-1.16.3.md`, tekst Sklepu zaktualizowany.
 
 Wydanie 1.16.2 (2026-11-30, commit e1f1f6b + podniesienie wersji): w panelach foldery zawsze A–Z; kolumna
 i kierunek sortowania (data, rozmiar, rozszerzenie, atrybuty, szczegóły) porządkują tylko pliki. Folderów nie

@@ -1,1 +1,1 @@
-Search: one click takes you to the file. In the search window (Alt+F7) a single click or Enter on a result closes the window and puts the cursor on that file in the active panel; a running search is stopped first.
+One click on a search result (Alt+F7) takes you to the file and closes the window. Both panels on one drive show the same free space, read again every 30 seconds. Quick view (Ctrl+Q) wraps long lines. Security updates: 7-Zip 26.06 and .NET 10.0.15; Windows App SDK 2.7.0.

@@ -18,7 +18,7 @@ the last file operation with `Ctrl+Z`.
 
 ![Plain Commander: two panels, marked files, drive buttons with OneDrive, an encrypted .pce container in violet](docs/screenshot-main.png)
 
-> **Status:** the application is in active development (current release: 1.15.x). It is usable every day. Install it from the
+> **Status:** the application is in active development (current release: 1.16.x). It is usable every day. Install it from the
 > [Microsoft Store](https://apps.microsoft.com/detail/9NJMJ1VQ1X87), or from GitHub with a developer certificate; see [Installation](#installation).
 
 ---

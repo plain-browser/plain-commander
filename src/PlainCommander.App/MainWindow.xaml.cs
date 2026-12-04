@@ -130,13 +130,25 @@ public sealed partial class MainWindow : Window
         RightPanel.ListFocused += (_, _) => DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => ReplayStrayKeys(tick: false));
         Root.Loaded += OnLoaded;
 
+        // Free space changes behind the panels' backs (other programs, folders neither panel shows): read it again now and then.
+        _driveSpaceTimer = DispatcherQueue.CreateTimer();
+        _driveSpaceTimer.Interval = TimeSpan.FromSeconds(30);
+        _driveSpaceTimer.Tick += (_, _) => _ = ViewModel.RefreshDriveSpaceAsync();
+        _driveSpaceTimer.Start();
+
         // Panels move keyboard focus only while this window is in front (see FilePanel.CanTakeFocus); when it
         // comes back (after Word or another program was closed), the active panel's row gets focus again unless
         // nothing needs it: a text box keeps its caret. Focus that is missing, rests on the list itself or on a row
         // that does not show the frame (it was last focused by pointer, or the window took it away) is set anew.
         Activated += (_, e) =>
         {
+            var wasForeground = _isForeground;
             _isForeground = e.WindowActivationState != WindowActivationState.Deactivated;
+            if (_isForeground && !wasForeground)
+            {
+                _ = ViewModel.RefreshDriveSpaceAsync();
+            }
+
             if (_isForeground)
             {
                 LeftPanel.RetryDeferredFocus();
@@ -403,6 +415,8 @@ public sealed partial class MainWindow : Window
     }
 
     private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _strayKeyTimer;
+
+    private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _driveSpaceTimer;
 
     /// <summary>Focus in the panel that is not active: nothing the user did puts it there (a click activates the panel).</summary>
     private bool IsStray(DependencyObject? focused)

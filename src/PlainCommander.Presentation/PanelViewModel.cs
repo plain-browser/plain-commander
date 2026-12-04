@@ -1706,6 +1706,40 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>
+    /// A fresher reading of a drive (from the other panel, or a timer): taken when this panel stands on the same
+    /// drive, so two panels on C: never show two different amounts of free space.
+    /// </summary>
+    public void ShareDriveState(DriveEntry drive)
+    {
+        ArgumentNullException.ThrowIfNull(drive);
+        if (CurrentDrive is { } current && current != drive && current.IsReady && drive.IsReady
+            && string.Equals(current.Root, drive.Root, StringComparison.OrdinalIgnoreCase) && current.CloudName == drive.CloudName)
+        {
+            UpdateDriveState(drive);
+        }
+    }
+
+    /// <summary>
+    /// Reads the free space of the drive under the panel again; files written by other programs (or in a folder
+    /// neither panel shows) change it without any listing reloading. Local drives only: a network drive is
+    /// left alone, it may be slow or asleep.
+    /// </summary>
+    public async Task RefreshDriveSpaceAsync()
+    {
+        if (CurrentDrive is not { IsReady: true, CloudName: null } current || current.Type == DriveType.Network || IsRemote || IsInArchive)
+        {
+            return;
+        }
+
+        var root = current.Root;
+        var fresh = await Task.Run(() => _fs.GetDrive(root));
+        if (fresh is not null)
+        {
+            ShareDriveState(fresh);
+        }
+    }
+
     private void UpdateDriveState(DriveEntry? drive)
     {
         DriveSummary = drive is null ? string.Empty : Texts.DriveSummary(drive);

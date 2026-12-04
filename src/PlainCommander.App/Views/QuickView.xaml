@@ -24,11 +24,11 @@
       <TextBlock Grid.Column="2" x:Uid="QuickView_Hint" FontSize="12" Foreground="{ThemeResource TextFillColorTertiaryBrush}" VerticalAlignment="Center" />
     </Grid>
 
-    <!-- Text -->
+    <!-- Text: wrapped, the pane is narrow and has no wrap switch (F3 has one) -->
     <TextBox x:Name="TextView" Grid.Row="1" Margin="8,0,8,0" IsReadOnly="True" AcceptsReturn="True" IsSpellCheckEnabled="False" IsTabStop="False"
-             FontFamily="Cascadia Mono, Consolas" FontSize="13" Padding="10,8" CornerRadius="6"
+             FontFamily="Cascadia Mono, Consolas" FontSize="13" Padding="10,8" CornerRadius="6" TextWrapping="Wrap"
              Text="{x:Bind ViewModel.Viewer.Text, Mode=OneWay, FallbackValue=''}"
-             ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Auto"
+             ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
              Visibility="{x:Bind ui:Ui.VisibleIf(ViewModel.Viewer.IsText), Mode=OneWay, FallbackValue=Collapsed}" />
 
     <!-- Hex: the rows that fit; the wheel moves through the file -->

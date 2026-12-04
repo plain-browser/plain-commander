@@ -78,6 +78,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Right.WslProvider = wsl;
         Left.OtherPanelPath = () => Right.Path;
         Right.OtherPanelPath = () => Left.Path;
+        Left.PropertyChanged += (_, e) => ShareDrive(e, Left, Right);
+        Right.PropertyChanged += (_, e) => ShareDrive(e, Right, Left);
         Left.EncryptedHandler = (item, browse) => HandleEncryptedAsync(Left, item, browse);
         Right.EncryptedHandler = (item, browse) => HandleEncryptedAsync(Right, item, browse);
         Left.ApplySettings(Settings.Left, Settings.ShowHidden);
@@ -1144,6 +1146,18 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(UndoTitle));
         });
     }
+
+    /// <summary>A panel read its drive anew: the other panel on the same drive shows the same free space.</summary>
+    private static void ShareDrive(System.ComponentModel.PropertyChangedEventArgs e, PanelViewModel from, PanelViewModel to)
+    {
+        if (e.PropertyName == nameof(PanelViewModel.CurrentDrive) && from.CurrentDrive is { } drive)
+        {
+            to.ShareDriveState(drive);
+        }
+    }
+
+    /// <summary>Free space read again for both panels (a timer and the window coming back call it).</summary>
+    public Task RefreshDriveSpaceAsync() => Task.WhenAll(Left.RefreshDriveSpaceAsync(), Right.RefreshDriveSpaceAsync());
 
     /// <summary>Every finished operation that recorded what it did becomes an undo step (an undo itself does not).</summary>
     private void OnOperationFinished(object? sender, OperationFinishedEventArgs e)
