@@ -8,7 +8,7 @@ package is the one it declares on NuGet.
 
 | Component | License | Notes |
 |---|---|---|
-| **7-Zip** `7z.dll` 26.05 (© 1999-2026 Igor Pavlov), <https://www.7-zip.org/> | GNU LGPL 2.1 or later, with the "unRAR license restriction" for some code; BSD 3-clause and BSD 2-clause for parts | Unmodified, in `third_party/7-Zip` (x64 and arm64) with its license text (`License.txt`, installed next to the program as `7-Zip-License.txt`). Source code: <https://www.7-zip.org/>. The unRAR restriction forbids using the unRAR code to re-create the RAR compression algorithm; Plain Commander only reads rar archives and never writes them. |
+| **7-Zip** `7z.dll` 26.06 (© 1999-2026 Igor Pavlov), <https://www.7-zip.org/> | GNU LGPL 2.1 or later, with the "unRAR license restriction" for some code; BSD 3-clause and BSD 2-clause for parts | Unmodified, in `third_party/7-Zip` (x64 and arm64) with its license text (`License.txt`, installed next to the program as `7-Zip-License.txt`). Source code: <https://www.7-zip.org/>. The unRAR restriction forbids using the unRAR code to re-create the RAR compression algorithm; Plain Commander only reads rar archives and never writes them. |
 
 ## NuGet packages
 
