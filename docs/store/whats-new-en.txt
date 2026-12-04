@@ -1,1 +1,1 @@
-Folders always in A–Z order. Sorting a panel by date, size, extension, attributes or a detail column now orders the files only; folders stay above them in alphabetical order, whichever column and direction you pick.
+Search: one click takes you to the file. In the search window (Alt+F7) a single click or Enter on a result closes the window and puts the cursor on that file in the active panel; a running search is stopped first.

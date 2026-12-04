@@ -1,0 +1,3 @@
+**Search: one click takes you to the file.** In the search window (Alt+F7) a single click or Enter on a result now closes the window and puts the cursor on that file in the active panel, ready for the keyboard. Before, it took a double click and the search window stayed open on top. A search still running is stopped first; F3 still views a result without leaving the window.
+
+Install from GitHub: download the MSIX and PlainCommander-dev.cer, trust the certificate once, then open the MSIX. The Microsoft Store version (https://apps.microsoft.com/detail/9NJMJ1VQ1X87) updates by itself once the submission is certified.
