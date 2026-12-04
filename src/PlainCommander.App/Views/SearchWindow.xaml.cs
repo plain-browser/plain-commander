@@ -9,7 +9,7 @@ using Windows.System;
 
 namespace PlainCommander.App.Views;
 
-/// <summary>Alt+F7. Enter on a result shows it in the active panel; F3 views it; Esc stops a running search, then closes.</summary>
+/// <summary>Alt+F7. A click or Enter on a result shows it in the active panel and closes the window; F3 views it; Esc stops a running search, then closes.</summary>
 public sealed partial class SearchWindow : Window
 {
     private readonly MainViewModel _main;
@@ -81,11 +81,11 @@ public sealed partial class SearchWindow : Window
         BeforePicker.SelectedDate = null;
     }
 
-    private void OnResultDoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
+    private async void OnResultClick(object sender, ItemClickEventArgs e)
     {
-        if ((e.OriginalSource as FrameworkElement)?.DataContext is FileItem item)
+        if (e.ClickedItem is FileItem item)
         {
-            _ = GoToAsync(item);
+            await GoToAsync(item);
         }
     }
 
@@ -114,18 +114,24 @@ public sealed partial class SearchWindow : Window
         }
     }
 
-    /// <summary>The active panel opens the folder with the cursor on the found item; the search window stays for the next pick.</summary>
+    /// <summary>The active panel opens the folder with the cursor on the found item; the search window closes.</summary>
     private async Task GoToAsync(FileItem item)
     {
         var folder = System.IO.Path.GetDirectoryName(item.Entry.FullPath);
-        if (folder is null)
+        if (folder is null || _leaving)
         {
             return;
         }
 
+        _leaving = true;
+        ViewModel.Stop();
         await _main.ActivePanel.NavigateAsync(folder, item.Name);
+        Close();
         _main.RequestPanelFocus();
     }
+
+    /// <summary>A result was picked and the window is on its way out: a second click must not navigate again.</summary>
+    private bool _leaving;
 
     private void OnPreviewKeyDown(object sender, KeyRoutedEventArgs e)
     {

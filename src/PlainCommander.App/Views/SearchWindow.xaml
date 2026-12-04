@@ -73,10 +73,10 @@
       </StackPanel>
     </Grid>
 
-    <!-- Results: Enter goes to the item in the active panel, F3 views it -->
+    <!-- Results: a click or Enter shows the item in the active panel and closes the window, F3 views it -->
     <Grid Grid.Row="2" Margin="8,0,8,0">
-      <ListView x:Name="ResultList" ItemsSource="{x:Bind ViewModel.Results}" SelectionMode="Single" IsItemClickEnabled="False"
-                CornerRadius="8" Background="{ThemeResource LayerFillColorDefaultBrush}" DoubleTapped="OnResultDoubleTapped" PreviewKeyDown="OnResultKeyDown">
+      <ListView x:Name="ResultList" ItemsSource="{x:Bind ViewModel.Results}" SelectionMode="Single" IsItemClickEnabled="True" ItemClick="OnResultClick"
+                CornerRadius="8" Background="{ThemeResource LayerFillColorDefaultBrush}" PreviewKeyDown="OnResultKeyDown">
         <ListView.ItemContainerTransitions>
           <TransitionCollection />
         </ListView.ItemContainerTransitions>
