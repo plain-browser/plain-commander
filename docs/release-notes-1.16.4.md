@@ -1,0 +1,5 @@
+**A fast Recycle Bin.** Delete (F8) sends even a big folder to the Recycle Bin at once: on a local NTFS drive Plain Commander moves the item into the bin itself, the same way Windows does it, instead of letting the shell visit every file. A folder of 20,000 small files now takes about 0.3 s instead of several seconds (much longer with real-time antivirus). The items show up in the Recycle Bin as usual, with their original location and size, and both Explorer's Restore and Ctrl+Z bring them back.
+
+Whenever this isn't certain to be safe, the deletion goes through Windows as before: network and removable drives, OneDrive and other synced folders, cloud-only files, links and junctions, a Recycle Bin that deletes right away, is set by Group Policy or would overflow, and files another program has open.
+
+Install from GitHub: download the MSIX and PlainCommander-dev.cer, trust the certificate once, then open the MSIX. The Microsoft Store version (https://apps.microsoft.com/detail/9NJMJ1VQ1X87) updates by itself once the submission is certified.

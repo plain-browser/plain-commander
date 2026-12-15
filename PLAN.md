@@ -1014,6 +1014,11 @@ nowych plików i zgłoszą „Not a Plain Commander encrypted file”).
 
 ### Etap 24 — `.pce` na S3: kontener rozłożony na obiekty — zrobiony 2026-11-20 (kroki 1–7), wydanie 1.16.0 przygotowane
 
+Wydanie 1.16.4 (2026-12-15, commit a62f1e5 + podniesienie wersji): szybki Kosz — na lokalnym NTFS element jest
+przenoszony do `$Recycle.Bin\<SID>` z rekordem `$I` (20 tys. plików 0,27 s zamiast 5,9 s na VM); synchronizowane,
+sieciowe, w chmurze, z dowiązaniami, przy GPO lub przepełnieniu — przez powłokę jak dotąd. Notatki
+`docs/release-notes-1.16.4.md`, tekst Sklepu zaktualizowany.
+
 Wydanie 1.16.3 (2026-12-04, commit b303f71 + podniesienie wersji): w oknie wyszukiwania (Alt+F7) pojedynczy klik
 lub Enter na wyniku zamyka okno i stawia kursor na pliku w aktywnym panelu (wcześniej podwójny klik, okno zostawało).
 Trwające wyszukiwanie jest zatrzymywane. Po przeglądzie aplikacji w tym samym wydaniu: oba panele na jednym dysku

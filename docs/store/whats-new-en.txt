@@ -1,1 +1,1 @@
-One click on a search result (Alt+F7) takes you to the file and closes the window. Both panels on one drive show the same free space, read again every 30 seconds. Quick view (Ctrl+Q) wraps long lines. Security updates: 7-Zip 26.06 and .NET 10.0.15; Windows App SDK 2.7.0.
+Fast Recycle Bin: Delete (F8) sends even a folder of thousands of files to the Recycle Bin at once on local NTFS drives, and Explorer's Restore and Ctrl+Z still bring it back. Synced, network and cloud-only items go through Windows as before.
