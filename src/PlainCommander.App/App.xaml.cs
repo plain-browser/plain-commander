@@ -40,7 +40,9 @@ public partial class App : Application
             .AddSingleton<IIconProvider>(_ => new IconService(ui))
             .AddSingleton<IDialogService>(dialogs)
             .AddSingleton<IOperationPrompts>(dialogs)
-            .AddSingleton<IRecycleBin>(_ => new RecycleBin(() => dialogs.Owner is { } w ? WinRT.Interop.WindowNative.GetWindowHandle(w) : 0))
+            .AddSingleton<IRecycleBin>(_ => new FastRecycleBin(
+                new RecycleBin(() => dialogs.Owner is { } w ? WinRT.Interop.WindowNative.GetWindowHandle(w) : 0),
+                new WindowsBinPlaces()))
             .AddSingleton(_ => new SettingsStore(SettingsStore.DefaultPath))
             .AddSingleton(sp => new MainViewModel(
                 sp.GetRequiredService<IFileSystem>(),

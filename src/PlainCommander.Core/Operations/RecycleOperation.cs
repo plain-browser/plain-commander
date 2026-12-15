@@ -33,10 +33,16 @@ public sealed class RecycleOperation : IOperation, Undo.IUndoable
             context.Progress?.Report(new OperationProgress(_sources[0], 0, 0, 0, 0, 0, _sources.Count));
             var folders = _sources.Where(Directory.Exists).ToHashSet(StringComparer.OrdinalIgnoreCase);
             var since = DateTime.UtcNow;
-            var ok = await runner.RunAsync(_sources[0], () => _bin.RecycleAsync(_sources, runner.Token)).ConfigureAwait(false);
-            if (ok)
+            try
             {
-                runner.AddDone(_sources.Count);
+                if (await runner.RunAsync(_sources[0], () => _bin.RecycleAsync(_sources, runner.Token)).ConfigureAwait(false))
+                {
+                    runner.AddDone(_sources.Count);
+                }
+            }
+            finally
+            {
+                // also when the shell's part failed or was stopped: what the fast bin already moved can come back
                 foreach (var source in _sources.Where(s => !File.Exists(s) && !Directory.Exists(s)))
                 {
                     Journal.Recycled(source, folders.Contains(source), since);
