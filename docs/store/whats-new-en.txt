@@ -1,1 +1,1 @@
-Fast Recycle Bin: Delete (F8) sends even a folder of thousands of files to the Recycle Bin at once on local NTFS drives, and Explorer's Restore and Ctrl+Z still bring it back. Synced, network and cloud-only items go through Windows as before.
+A silent file server no longer stalls the panel: within seconds it says the server isn't answering and shows the folder's last known contents. Opening a file or typing a path on a dead server no longer freezes the window.

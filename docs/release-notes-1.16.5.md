@@ -1,0 +1,5 @@
+**A silent server no longer stalls the panel.** When a file server is asleep or the VPN drops, Windows takes 20 to 60 seconds to give up on a network folder. Plain Commander now checks the server while it lists the folder and tells you within a couple of seconds that it isn't answering. A folder you opened before shows its last known contents, with the time they were read in the status bar ("server not answering, as of 21:23"); Ctrl+R asks the server again. A server that is merely slow is still waited for as before.
+
+**No more frozen window on a dead server.** Opening a file from such a server (Enter) used to hang the whole window for a minute or more; it now says the server isn't answering. The address box (Ctrl+L) no longer reads the disk on every key on the UI thread, and starting the program with a panel left on a folder of a sleeping server takes 3 seconds instead of more than 11.
+
+Install from GitHub: download the MSIX and PlainCommander-dev.cer, trust the certificate once, then open the MSIX. The Microsoft Store version (https://apps.microsoft.com/detail/9NJMJ1VQ1X87) updates by itself once the submission is certified.

@@ -1014,6 +1014,12 @@ nowych plików i zgłoszą „Not a Plain Commander encrypted file”).
 
 ### Etap 24 — `.pce` na S3: kontener rozłożony na obiekty — zrobiony 2026-11-20 (kroki 1–7), wydanie 1.16.0 przygotowane
 
+Wydanie 1.16.5 (2026-12-18, commit 00d21d9 + podniesienie wersji): szybka sieć — przy listowaniu folderu sieciowego
+równolegle sonda TCP 445 serwera (1,5 s); martwy serwer zgłaszany od razu, ostatnia znana zawartość folderu z dopiskiem
+w stopce, ponowne pytanie co 2 s przy wiszącym listowaniu. Naprawione zawieszanie okna na martwym serwerze: Enter na
+pliku, podpowiedzi paska adresu, start z zapamiętaną ścieżką. Notatki `docs/release-notes-1.16.5.md`, tekst Sklepu
+zaktualizowany.
+
 Wydanie 1.16.4 (2026-12-15, commit a62f1e5 + podniesienie wersji): szybki Kosz — na lokalnym NTFS element jest
 przenoszony do `$Recycle.Bin\<SID>` z rekordem `$I` (20 tys. plików 0,27 s zamiast 5,9 s na VM); synchronizowane,
 sieciowe, w chmurze, z dowiązaniami, przy GPO lub przepełnieniu — przez powłokę jak dotąd. Notatki
