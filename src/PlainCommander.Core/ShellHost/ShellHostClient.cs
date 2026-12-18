@@ -24,8 +24,11 @@ public interface IHostLauncher
     IHostProcess Start();
 }
 
-/// <summary>Runs a program as a host: its stdin and stdout are the pipe.</summary>
-public sealed class ProcessHostLauncher(string program, IReadOnlyList<string> arguments) : IHostLauncher
+/// <summary>
+/// Runs a program as a host: its stdin and stdout are the pipe. <paramref name="killTree"/> false when the host starts
+/// programs the user wants to keep (ending a stuck host must not end the documents it opened).
+/// </summary>
+public sealed class ProcessHostLauncher(string program, IReadOnlyList<string> arguments, bool killTree = true) : IHostLauncher
 {
     public IHostProcess Start()
     {
@@ -44,10 +47,10 @@ public sealed class ProcessHostLauncher(string program, IReadOnlyList<string> ar
         }
 
         var process = Process.Start(start) ?? throw new IOException("The shell host did not start.");
-        return new HostProcess(process);
+        return new HostProcess(process, killTree);
     }
 
-    private sealed class HostProcess(Process process) : IHostProcess
+    private sealed class HostProcess(Process process, bool killTree) : IHostProcess
     {
         public int Id { get; } = process.Id;
 
@@ -59,7 +62,7 @@ public sealed class ProcessHostLauncher(string program, IReadOnlyList<string> ar
         {
             try
             {
-                process.Kill(entireProcessTree: true);
+                process.Kill(entireProcessTree: killTree);
             }
             catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
             {

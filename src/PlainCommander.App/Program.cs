@@ -24,6 +24,11 @@ public static partial class Program
             return ShellHostMain.Run(appProcess); // the Windows context menu, in a process of its own
         }
 
+        if (args.Length == 2 && args[0] == ActionsHostMain.Switch)
+        {
+            return ActionsHostMain.Run(); // the shell's own work (opening files, the Recycle Bin), in a process of its own
+        }
+
         if (args.Length == 2 && args[0] == DetailsHostMain.Switch)
         {
             return DetailsHostMain.Run(); // file properties, in a process of their own

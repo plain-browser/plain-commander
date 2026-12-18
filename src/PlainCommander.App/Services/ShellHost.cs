@@ -152,3 +152,58 @@ internal static class DetailsHostMain
         return new DetailsHostServer(input, output, new PlainCommander.Core.Details.WindowsFileDetails()).Run();
     }
 }
+
+/// <summary>
+/// <c>PlainCommander.exe --actions-host &lt;app process id&gt;</c>: the shell opens files and recycles them here (see
+/// <see cref="ActionsHostServer"/>). What it opens belongs to the user, not to this process: programs started here keep
+/// running when the host ends.
+/// </summary>
+internal static class ActionsHostMain
+{
+    public const string Switch = "--actions-host";
+
+    public static int Run()
+    {
+        using var input = new StreamReader(Console.OpenStandardInput(), HostLines.Utf8, detectEncodingFromByteOrderMarks: false);
+        using var output = new StreamWriter(Console.OpenStandardOutput(), HostLines.Utf8) { AutoFlush = true };
+        return new ActionsHostServer(input, output, new ShellActions()).Run();
+    }
+}
+
+/// <summary>The shell's own work: <see cref="ShellLauncher.Open"/> and the Recycle Bin of Explorer.</summary>
+internal sealed class ShellActions : IShellActions
+{
+    public void Open(string path, string folder) => OnStaThread(() => new ShellLauncher().Open(path, folder));
+
+    public void Recycle(IReadOnlyList<string> paths, nint owner) =>
+        new RecycleBin(() => owner).RecycleAsync(paths, CancellationToken.None).GetAwaiter().GetResult();
+
+    /// <summary>The shell's COM objects expect an STA thread; the host's request threads are not.</summary>
+    private static void OnStaThread(Action action)
+    {
+        Exception? failure = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                action();
+            }
+            catch (Exception ex)
+            {
+                failure = ex;
+            }
+        })
+        {
+            IsBackground = true,
+            Name = "Shell open",
+        };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        if (failure is not null)
+        {
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(failure);
+        }
+    }
+}
+

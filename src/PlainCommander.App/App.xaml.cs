@@ -36,12 +36,12 @@ public partial class App : Application
         Services = new ServiceCollection()
             .AddSingleton<IFileSystem>(_ => new PlainCommander.Core.Archives.ArchiveFileSystem(
                 new PlainCommander.Core.Network.NetworkFileSystem(new LocalFileSystem(), new PlainCommander.Core.Network.WindowsNetworkBrowser(OwnerWindow), PlainCommander.Core.Network.WslDistros.Find, PlainCommander.Core.Network.ServerProbe.Shared)))
-            .AddSingleton<ILauncher>(_ => new ShellLauncher())
+            .AddSingleton<ILauncher>(_ => ShellActions is { } actions ? new HostLauncher(new ShellLauncher(), actions) : new ShellLauncher())
             .AddSingleton<IIconProvider>(_ => new IconService(ui))
             .AddSingleton<IDialogService>(dialogs)
             .AddSingleton<IOperationPrompts>(dialogs)
             .AddSingleton<IRecycleBin>(_ => new FastRecycleBin(
-                new RecycleBin(() => dialogs.Owner is { } w ? WinRT.Interop.WindowNative.GetWindowHandle(w) : 0),
+                ShellActions is { } actions ? new PlainCommander.Core.ShellHost.HostRecycleBin(actions, OwnerWindow) : new RecycleBin(OwnerWindow),
                 new WindowsBinPlaces()))
             .AddSingleton(_ => new SettingsStore(SettingsStore.DefaultPath))
             .AddSingleton(sp => new MainViewModel(
@@ -68,6 +68,22 @@ public partial class App : Application
     public static new App Current => (App)Application.Current;
 
     public IServiceProvider Services { get; }
+
+    /// <summary>
+    /// The shell's own work (opening files with Enter, the Recycle Bin) runs in a process of its own
+    /// (<c>--actions-host</c>), unless "shellHost" is off in the settings; null then.
+    /// </summary>
+    internal static PlainCommander.Core.ShellHost.ShellActionsClient? ShellActions { get; } = CreateShellActions();
+
+    private static PlainCommander.Core.ShellHost.ShellActionsClient? CreateShellActions() =>
+        Environment.ProcessPath is { } program && new SettingsStore(SettingsStore.DefaultPath).Load().ShellHost
+            ? new PlainCommander.Core.ShellHost.ShellActionsClient(
+                new PlainCommander.Core.ShellHost.ProcessHostLauncher(
+                    program,
+                    [PlainCommander.App.Services.ActionsHostMain.Switch, Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture)],
+                    killTree: false), // what it opened is the user's
+                PlainCommander.App.Services.ShellContextMenu.AllowForeground)
+            : null;
 
     /// <summary>
     /// File properties for the detail column. Read by the property handlers Windows has installed (codecs, Office,

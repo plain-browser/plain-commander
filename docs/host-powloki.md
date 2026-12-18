@@ -1,6 +1,6 @@
 # Rozszerzenia powłoki w osobnym procesie — plan
 
-Stan: etapy 1 i 2 zrobione i scommitowane (07993f3), etap 3 (właściwości) zrobiony 2026-12-18 bez ikon i niescommitowany, etapy 4–5 przed nami. Pomysł z Arke (jego `--shell-host`); kod piszemy sami,
+Stan: etapy 1 i 2 zrobione i scommitowane (07993f3), etap 3 (właściwości, bez ikon) scommitowany (8bd6177), etap 4 (otwieranie plików i kosz) zrobiony 2026-12-18 i niescommitowany, etap 5 (wydanie) przed nami. Pomysł z Arke (jego `--shell-host`); kod piszemy sami,
 bo Arke ma licencję AGPL, a my MPL-2.0.
 
 ## 1. Po co
@@ -177,3 +177,25 @@ ktoś zgłosił awarię przy ikonie.
 
 Nie sprawdzone: rzeczywista wadliwa obsługa właściwości (symulowałem śmierć procesu, nie awarię kodeka), pakiet
 Sklepu.
+
+## 12. Etap 4 — otwieranie plików i kosz przez powłokę (2026-12-18)
+
+**Zrobione:** Enter na pliku (`ShellExecute`) i silnik Kosza Windows (`IFileOperation`, używany tylko dla elementów,
+których nasz szybki kosz nie bierze: synchronizowane, za duże, inny wolumin) działają w
+`PlainCommander.exe --actions-host <pid>`. Jeden długo żyjący pomocnik, każde żądanie we własnym wątku (pytanie Kosza
+czeka na człowieka i nie wstrzymuje otwierania). `ShellActionsClient` (Core): `OpenAsync` z limitem 5 min (zgoda UAC
+potrafi trwać), `RecycleAsync` bez limitu. **Anulowanie kasowania zabija pomocnika** (wcześniej Cancel w trakcie pracy
+powłoki nic nie dawał). Wyjątki wracają jako te same typy (`Win32Exception` z kodem, `IOException`), więc komunikaty
+w aplikacji się nie zmieniły. Pomocnik jest zabijany bez drzewa procesów: to, co otworzył, jest użytkownika. Po
+zamknięciu aplikacji pomocnik kończy to, co robi (do 2 min), i wychodzi. F4 (edytor) i wiersz poleceń zostają w
+aplikacji: uruchamiają program użytkownika, nie obsługę typu pliku. Ten sam wyłącznik `shellHost`.
+
+**Sprawdzone na VM:** Enter na `small.txt` otwiera Notatnik na wierzchu, jego rodzicem jest pomocnik; po zamknięciu
+aplikacji pomocnik znika, a Notatnik zostaje; Kosz o pojemności 1 MB i plik 5 MB: pytanie Windows „Ten plik jest za
+duży…” pojawia się nad oknem aplikacji (okno należy do pomocnika), „Nie” daje to samo okno błędu (0x80270000) co w
+procesie aplikacji; Cancel przy otwartym pytaniu kończy pomocnika i oba okna, plik zostaje, aplikacja żyje. Testy:
+12 w `ShellActionsHostTests`.
+
+**Nie sprawdzone:** zgoda UAC przy uruchamianiu pliku wymagającego administratora, prawdziwy zawieszony typ pliku,
+pakiet Sklepu. Czas Enter → program: nie mierzony osobno (pomocnik jest już uruchomiony po pierwszym użyciu; pierwsze
+otwarcie w sesji płaci start procesu).
