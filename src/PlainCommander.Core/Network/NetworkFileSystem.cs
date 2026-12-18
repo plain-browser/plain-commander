@@ -16,14 +16,17 @@ public sealed class NetworkFileSystem : IFileSystem
     private readonly INetworkBrowser _browser;
     private readonly Func<IReadOnlyList<string>> _wsl;
     private readonly ConcurrentDictionary<string, bool> _seen = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ServerProbe? _probe;
     private (DateTime At, IReadOnlyList<string> Names)? _discovered;
 
     /// <summary>Discovery takes seconds; its answer is reused this long (going up from a server is then instant).</summary>
     public TimeSpan DiscoveryCache { get; set; } = TimeSpan.FromMinutes(2);
 
     /// <param name="wsl">The WSL distributions: "wsl.localhost" joins the computers and lists them as its shares. Default: the registry.</param>
-    public NetworkFileSystem(IFileSystem disk, INetworkBrowser browser, Func<IReadOnlyList<string>>? wsl = null)
+    /// <param name="probe">Tells quickly whether a server is there; without one, the answer is always "can't tell".</param>
+    public NetworkFileSystem(IFileSystem disk, INetworkBrowser browser, Func<IReadOnlyList<string>>? wsl = null, ServerProbe? probe = null)
     {
+        _probe = probe;
         _disk = disk ?? throw new ArgumentNullException(nameof(disk));
         _browser = browser ?? throw new ArgumentNullException(nameof(browser));
         _wsl = wsl ?? WslDistros.Find;
@@ -184,4 +187,7 @@ public sealed class NetworkFileSystem : IFileSystem
     }
 
     public IDisposable? Watch(string path, Action onChanged) => NetworkPath.IsVirtual(path) ? null : _disk.Watch(path, onChanged);
+
+    public Task<ServerReach> ReachAsync(string path, CancellationToken cancellationToken = default) =>
+        _probe?.ReachAsync(path, cancellationToken) ?? Task.FromResult(ServerReach.Unknown);
 }

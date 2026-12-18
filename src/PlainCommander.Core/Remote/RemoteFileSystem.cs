@@ -109,4 +109,7 @@ public sealed class RemoteFileSystem : IFileSystem
     public string? GetParent(string path) => RemotePath.Parse(path) is { } location ? location.Parent?.FullPath : _inner.GetParent(path);
 
     public IDisposable? Watch(string path, Action onChanged) => RemotePath.IsRemote(path) ? null : _inner.Watch(path, onChanged);
+
+    public Task<Network.ServerReach> ReachAsync(string path, CancellationToken cancellationToken = default) =>
+        RemotePath.IsRemote(path) ? Task.FromResult(Network.ServerReach.Unknown) : _inner.ReachAsync(path, cancellationToken);
 }

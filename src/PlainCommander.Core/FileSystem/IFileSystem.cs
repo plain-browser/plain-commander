@@ -26,4 +26,11 @@ public interface IFileSystem
     /// Returns null when the location cannot be watched.
     /// </summary>
     IDisposable? Watch(string path, Action onChanged);
+
+    /// <summary>
+    /// Whether the server behind a network path answers, found out in a second or two instead of Windows' 20–60 s.
+    /// <see cref="Network.ServerReach.Unknown"/> when the path is not on a server or it cannot be told.
+    /// </summary>
+    Task<Network.ServerReach> ReachAsync(string path, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Network.ServerReach.Unknown);
 }

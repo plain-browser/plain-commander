@@ -555,6 +555,15 @@ internal static class Texts
         ? $"Dysk nie odpowiada (po 10 s): {path}"
         : $"The disk did not respond (after 10 s): {path}");
 
+    public static string ServerOffline(string path) => Core.FileSystem.ExactPath.DisplayText(Polish
+        ? $"Serwer nie odpowiada: {path}"
+        : $"The server is not answering: {path}");
+
+    /// <summary>After the counts while the panel shows a remembered listing: " · serwer nie odpowiada, stan z 14:05".</summary>
+    public static string OfflineSuffix(DateTime readAt) => Polish
+        ? $" · serwer nie odpowiada, stan z {readAt.ToString("t", Culture)}"
+        : $" · server not answering, as of {readAt.ToString("t", Culture)}";
+
     public static string CannotLaunch(string name, Exception ex) =>
         Polish ? $"Nie można otworzyć {name}: {ex.Message}" : $"Cannot open {name}: {ex.Message}";
 

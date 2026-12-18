@@ -484,6 +484,75 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
 
     private bool _loadTimedOut;
 
+    /// <summary>While a network listing is pending and its server answered, it is asked again after this long.</summary>
+    internal TimeSpan ReprobeDelay { get; init; } = TimeSpan.FromSeconds(2);
+
+    /// <summary>Set while the panel shows the remembered listing of a network folder whose server is not answering.</summary>
+    private DateTime? _offlineSince;
+
+    /// <summary>
+    /// Waits for <paramref name="loading"/> unless the folder's server is found to be down first: then the folder's
+    /// last listing is shown (with the time it was read) or <see cref="Core.Network.ServerOfflineException"/> thrown,
+    /// in a second or two instead of Windows' 20–60 s. Listings of network folders are remembered for that.
+    /// </summary>
+    private async Task<(FileItem[] Items, DriveEntry? Drive, DateTime? OfflineSince)> LoadOrGiveUpAsync(
+        string full, Task<(FileItem[] Items, DriveEntry? Drive)> loading, SortSpec sort, DetailColumn detail, CancellationToken token)
+    {
+        var server = Core.Network.ServerProbe.ServerOf(full);
+        while (server is not null && !loading.IsCompleted)
+        {
+            var reach = _fs.ReachAsync(full, token);
+            if (await Task.WhenAny(loading, reach) == loading)
+            {
+                break;
+            }
+
+            var answer = await Answer(reach);
+            if (answer == Core.Network.ServerReach.Up && !loading.IsCompleted)
+            {
+                // it answered a moment ago, but a listing that still hangs may be a server going away: ask again
+                await Task.WhenAny(loading, Task.Delay(ReprobeDelay, token));
+                continue;
+            }
+
+            if (answer == Core.Network.ServerReach.Down && !loading.IsCompleted)
+            {
+                _ = loading.ContinueWith(static t => _ = t.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+                if (ListingMemory.Shared.Recall(full) is not { } last)
+                {
+                    throw new Core.Network.ServerOfflineException(server);
+                }
+
+                var remembered = last.Entries.Select(e => new FileItem(e, _icons)).ToArray();
+                Array.Sort(remembered, new ItemComparer(sort, detail));
+                Log.Information("{Server} is not answering; {Path} shown as read at {At}", server, full, last.At);
+                return (remembered, null, last.At);
+            }
+
+            break; // can't tell (slow name resolution): the listing and its disk timeout decide
+        }
+
+        var (items, drive) = await loading;
+        if (server is not null)
+        {
+            ListingMemory.Shared.Keep(full, items.Select(static i => i.Entry).ToArray(), DateTime.Now);
+        }
+
+        return (items, drive, null);
+
+        static async Task<Core.Network.ServerReach> Answer(Task<Core.Network.ServerReach> reach)
+        {
+            try
+            {
+                return await reach;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                return Core.Network.ServerReach.Unknown;
+            }
+        }
+    }
+
     public Task<bool> NavigateAsync(string path, string? focusName = null) => NavigateAsync(path, focusName, keepState: false);
 
     private async Task<bool> NavigateAsync(string path, string? focusName, bool keepState)
@@ -506,8 +575,11 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
             var showHidden = ShowHidden;
             var filter = keepState || string.Equals(full, Path, StringComparison.Ordinal) ? Filter : null;
             var detail = Detail;
-            var (items, drive) = await Core.FileSystem.DiskTimeout.WithTimeoutAsync(Task.Run(() => LoadAsync(full, sort, detail, filter, showHidden, token), token), token);
+            var loading = Core.FileSystem.DiskTimeout.WithTimeoutAsync(Task.Run(() => LoadAsync(full, sort, detail, filter, showHidden, token), token), token);
+            var (items, drive, offlineSince) = await LoadOrGiveUpAsync(full, loading, sort, detail, token);
             token.ThrowIfCancellationRequested();
+            _offlineSince = offlineSince;
+            _loadTimedOut = offlineSince is not null;
             items = ApplyFilter(items, filter);
             Filter = filter;
 
@@ -517,7 +589,12 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
                 CarryOverState(Items, items);
             }
 
-            if (!string.Equals(Path, full, StringComparison.Ordinal) || _watcher is null)
+            if (offlineSince is not null)
+            {
+                _watcher?.Dispose(); // nothing to watch on a server that is not there; Ctrl+R asks again
+                _watcher = null;
+            }
+            else if (!string.Equals(Path, full, StringComparison.Ordinal) || _watcher is null)
             {
                 StartWatching(full);
             }
@@ -564,7 +641,11 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
             }
 
             MoveCursor(Math.Max(index, 0));
-            StartFolderSizes();
+            if (offlineSince is null)
+            {
+                StartFolderSizes();
+            }
+
             Log.Debug("Listed {Path}: {Count} entries in {Elapsed} ms", full, items.Length, watch.ElapsedMilliseconds);
             return true;
         }
@@ -575,6 +656,13 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         catch (RemoteException ex) when (ex.IsCancelled)
         {
             Status = Texts.LoginCancelled;
+            return false;
+        }
+        catch (Core.Network.ServerOfflineException ex)
+        {
+            _loadTimedOut = true;
+            Log.Warning("{Server} is not answering; {Path} not listed", ex.Server, path);
+            Status = Texts.ServerOffline(path);
             return false;
         }
         catch (TimeoutException ex)
@@ -612,6 +700,18 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
     {
         for (var p = preferred; !string.IsNullOrEmpty(p); p = _fs.GetParent(p))
         {
+            if (Core.Network.ServerProbe.ServerOf(p) is not null && await _fs.ReachAsync(p) == Core.Network.ServerReach.Down)
+            {
+                // A sleeping server: asking whether the folder exists would wait for Windows' timeout. Its remembered
+                // listing is shown if there is one; its parents are on the same server, so the fallback is next.
+                if (ListingMemory.Shared.Recall(FullPathOf(p)) is not null && await NavigateAsync(p))
+                {
+                    return;
+                }
+
+                break;
+            }
+
             if (!_fs.DirectoryExists(p))
             {
                 continue;
@@ -981,7 +1081,15 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
                 path = inArchive ? await Task.Run(() => ArchiveExtractOperation.ExtractToTemp(entry.FullPath)) : entry.FullPath;
             }
 
-            _launcher.Open(path, System.IO.Path.GetDirectoryName(path) ?? Path);
+            if (Core.Network.ServerProbe.ServerOf(path) is not null && await _fs.ReachAsync(path) == Core.Network.ServerReach.Down)
+            {
+                Status = Texts.ServerOffline(path); // opening it would only freeze until Windows gives up
+                return;
+            }
+
+            // off the UI thread: the shell reads the file's type and handler, which on a slow server takes a while
+            var folder = System.IO.Path.GetDirectoryName(path) ?? Path;
+            await Task.Run(() => _launcher.Open(path, folder));
         }
         catch (Exception ex)
         {
@@ -1678,7 +1786,8 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         // Counts first: a long filter description would push them out of a narrow footer.
         Status = (markedFiles + markedDirs > 0
             ? Texts.Selection(markedFiles, files, markedBytes, bytes, markedDirs, dirs)
-            : Texts.Summary(files, bytes, dirs)) + (Filter is { } filter ? Texts.FilterSuffix(Texts.Describe(filter)) : string.Empty);
+            : Texts.Summary(files, bytes, dirs)) + (Filter is { } filter ? Texts.FilterSuffix(Texts.Describe(filter)) : string.Empty)
+            + (_offlineSince is { } since ? Texts.OfflineSuffix(since) : string.Empty);
     }
 
     private void Remember(string full)

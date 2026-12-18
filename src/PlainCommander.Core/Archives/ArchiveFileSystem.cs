@@ -88,4 +88,7 @@ public sealed class ArchiveFileSystem : IFileSystem
 
     /// <summary>Inside an archive nothing changes under us, so there is nothing to watch.</summary>
     public IDisposable? Watch(string path, Action onChanged) => Locate(path) is null ? _disk.Watch(path, onChanged) : null;
+
+    public Task<Network.ServerReach> ReachAsync(string path, CancellationToken cancellationToken = default) =>
+        Locate(path) is null ? _disk.ReachAsync(path, cancellationToken) : Task.FromResult(Network.ServerReach.Unknown);
 }

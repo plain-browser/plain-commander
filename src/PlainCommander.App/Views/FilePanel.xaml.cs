@@ -402,12 +402,38 @@ public sealed partial class FilePanel : UserControl
         BeginPathEdit();
     }
 
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("Performance", "CA1822:Mark members as static", Justification = "XAML event handler")]
-    private void OnPathBoxTextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
+    private int _suggestSerial;
+
+    /// <summary>
+    /// Folder suggestions read the disk, so they are found off the UI thread and given up after a second: on a share
+    /// whose server sleeps, reading it would otherwise freeze the window at every key until Windows gave up.
+    /// </summary>
+    private async void OnPathBoxTextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
     {
-        if (args.Reason == AutoSuggestionBoxTextChangeReason.UserInput)
+        if (args.Reason != AutoSuggestionBoxTextChangeReason.UserInput)
         {
-            sender.ItemsSource = PathCompletion.Suggest(sender.Text);
+            return;
+        }
+
+        var serial = ++_suggestSerial;
+        var typed = sender.Text;
+        IReadOnlyList<string> found = [];
+        try
+        {
+            if (PlainCommander.Core.Network.ServerProbe.ServerOf(typed) is null
+                || await PlainCommander.Core.Network.ServerProbe.Shared.ReachAsync(typed) != PlainCommander.Core.Network.ServerReach.Down)
+            {
+                found = await Task.Run(() => PathCompletion.Suggest(typed)).WaitAsync(TimeSpan.FromSeconds(1));
+            }
+        }
+        catch (Exception ex) when (ex is TimeoutException or IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            // no suggestions: the path can still be typed and opened
+        }
+
+        if (serial == _suggestSerial && sender.Text == typed)
+        {
+            sender.ItemsSource = found;
         }
     }
 
