@@ -181,6 +181,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>Saves settings now (the connection manager calls it after changes).</summary>
+    /// <summary>The Windows menu did not come (the shell host was stuck and was ended, or it failed): said in the status line.</summary>
+    public void ShowShellMenuProblem(bool timedOut) => ActivePanel.Status = Texts.ShellMenuProblem(timedOut);
+
     public void SaveSettings()
     {
         try

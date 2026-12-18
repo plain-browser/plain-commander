@@ -6,8 +6,8 @@ using PlainCommander.App.Services;
 namespace PlainCommander.App;
 
 /// <summary>
-/// Our own entry point (DISABLE_XAML_GENERATED_MAIN) so the same exe can start as the elevated helper,
-/// before any XAML exists. Otherwise it does what the generated Main does.
+/// Our own entry point (DISABLE_XAML_GENERATED_MAIN) so the same exe can start as the elevated helper or as the shell
+/// host, before any XAML exists. Otherwise it does what the generated Main does.
 /// </summary>
 public static partial class Program
 {
@@ -17,6 +17,11 @@ public static partial class Program
         if (args.Length == 3 && args[0] == ElevationService.Switch)
         {
             return ElevationService.RunHelper(args[1], args[2]);
+        }
+
+        if (args.Length == 2 && args[0] == ShellHostMain.Switch && int.TryParse(args[1], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var appProcess))
+        {
+            return ShellHostMain.Run(appProcess); // the Windows context menu, in a process of its own
         }
 
         XamlCheckProcessRequirements();

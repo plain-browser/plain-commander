@@ -47,6 +47,7 @@ public sealed partial class MainWindow : Window
             }
         };
         Helpers.Ui.ApplyIcon(this);
+        _shellHost = StartShellHost();
         RestorePlacement(ViewModel.Settings.Window);
         ApplySplit(ViewModel.Settings.PanelSplit);
         Splitter.LeftColumn = LeftColumn;
@@ -522,6 +523,7 @@ public sealed partial class MainWindow : Window
             return;
         }
 
+        _shellHost?.Dispose();
         SaveOnce();
     }
 
@@ -635,8 +637,21 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    /// <summary>
+    /// The shell host (<c>--shell-host</c>): Explorer's context menu is built and shown in a process of its own, so that a
+    /// shell extension that hangs or crashes cannot take the app down. Null when switched off in the settings file.
+    /// </summary>
+    private readonly Core.ShellHost.ShellHostClient? _shellHost;
+
+    private Core.ShellHost.ShellHostClient? StartShellHost() =>
+        ViewModel.Settings.ShellHost && Environment.ProcessPath is { } program
+            ? new Core.ShellHost.ShellHostClient(
+                new Core.ShellHost.ProcessHostLauncher(program, [Services.ShellHostMain.Switch, Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture)]),
+                Services.ShellContextMenu.AllowForeground)
+            : null;
+
     /// <summary>Explorer's context menu. Errors from shell extensions are logged, never shown: the menu is theirs.</summary>
-    private void ShowShellMenu(ContextMenuRequest request)
+    private async void ShowShellMenu(ContextMenuRequest request)
     {
         if (request.Paths.Count == 0 || _dialogs.IsOpen || ViewModel.ActivePanel.IsInArchive)
         {
@@ -649,7 +664,14 @@ public sealed partial class MainWindow : Window
             : Services.ShellContextMenu.CursorPosition();
         try
         {
-            Services.ShellContextMenu.Show(hwnd, request.Paths, x, y);
+            if (_shellHost is { } host)
+            {
+                await ShowShellMenuInHostAsync(host, request.Paths, x, y, hwnd);
+            }
+            else
+            {
+                Services.ShellContextMenu.Show(hwnd, request.Paths, x, y);
+            }
         }
         catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or InvalidCastException or ArgumentException)
         {
@@ -657,6 +679,26 @@ public sealed partial class MainWindow : Window
         }
 
         ActivePanelView.FocusList();
+    }
+
+    private async Task ShowShellMenuInHostAsync(Core.ShellHost.ShellHostClient host, IReadOnlyList<string> paths, int x, int y, nint hwnd)
+    {
+        var result = await host.ShowMenuAsync(paths, x, y, hwnd);
+        switch (result.Outcome)
+        {
+            case Core.ShellHost.ShellMenuOutcome.Busy:
+                return; // another menu is still coming up: this click is ignored, as Explorer does
+            case Core.ShellHost.ShellMenuOutcome.TimedOut or Core.ShellHost.ShellMenuOutcome.Failed:
+                Serilog.Log.Warning("The shell host gave no menu for {Paths}: {Outcome} {Detail}", paths, result.Outcome, result.Detail);
+                ViewModel.ShowShellMenuProblem(result.Outcome == Core.ShellHost.ShellMenuOutcome.TimedOut);
+                break;
+            case Core.ShellHost.ShellMenuOutcome.Invoked:
+                // A command may open a window of its own (Properties) a moment later, and that one takes the foreground.
+                await Task.Delay(TimeSpan.FromMilliseconds(800));
+                break;
+        }
+
+        Services.ShellContextMenu.ReclaimForeground(hwnd, result.HostProcessId);
     }
 
     /// <summary>Alt+↓: the active panel's visited folders, newest first.</summary>

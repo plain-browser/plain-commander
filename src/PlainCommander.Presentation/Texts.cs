@@ -564,6 +564,12 @@ internal static class Texts
         ? $" · serwer nie odpowiada, stan z {readAt.ToString("t", Culture)}"
         : $" · server not answering, as of {readAt.ToString("t", Culture)}";
 
+    public static string ShellMenuProblem(bool timedOut) => timedOut
+        ? (Polish
+            ? "Menu systemowe nie pojawiło się na czas (jakieś rozszerzenie powłoki mogło się zawiesić); zamknięto je. Spróbuj ponownie."
+            : "The Windows menu did not come up in time (a shell extension may be stuck); it was closed. Try again.")
+        : (Polish ? "Nie można pokazać menu systemowego." : "The Windows menu could not be shown.");
+
     public static string CannotLaunch(string name, Exception ex) =>
         Polish ? $"Nie można otworzyć {name}: {ex.Message}" : $"Cannot open {name}: {ex.Message}";
 

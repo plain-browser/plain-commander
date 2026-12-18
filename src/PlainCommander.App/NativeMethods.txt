@@ -47,3 +47,17 @@ GetForegroundWindow
 SET_WINDOW_POS_FLAGS
 HWND_TOPMOST
 HWND_NOTOPMOST
+CreateWindowEx
+DestroyWindow
+PostMessage
+WM_CANCELMODE
+PeekMessage
+TranslateMessage
+DispatchMessage
+EnumWindows
+IsWindowVisible
+GetWindowThreadProcessId
+AllowSetForegroundWindow
+OleInitialize
+OleFlushClipboard
+OleUninitialize

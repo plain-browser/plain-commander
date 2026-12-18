@@ -11,7 +11,9 @@ namespace PlainCommander.App.Services;
 /// Explorer's context menu for a set of files, the way Explorer builds it: a shell item array bound to
 /// IContextMenu, a Win32 popup menu, then InvokeCommand with the chosen id. While the menu is up the owner
 /// window is subclassed so "Send to" and "Open with" can fill their submenus (IContextMenu2/3).
-/// Runs on the UI thread; TrackPopupMenuEx pumps messages itself.
+/// Runs on the thread of the window that owns the menu; TrackPopupMenuEx pumps messages itself. The app shows it in
+/// its shell host (<see cref="ShellHostMain"/>), so that extensions that hang or crash cannot take the app down; this
+/// class also serves as the fallback when the host is switched off in the settings.
 /// </summary>
 internal static unsafe class ShellContextMenu
 {
@@ -24,6 +26,28 @@ internal static unsafe class ShellContextMenu
     private static IContextMenu2? _menu2;
     private static IContextMenu3? _menu3;
     private static readonly SUBCLASSPROC Hook = OnMessage; // kept alive for the native callback
+
+    /// <summary>Lets the process <paramref name="processId"/> (the shell host) take the foreground: the app is in front now.</summary>
+    public static void AllowForeground(int processId) => PInvoke.AllowSetForegroundWindow((uint)processId);
+
+    /// <summary>
+    /// Puts <paramref name="hwnd"/> back in front when nothing else is: the host's hidden window had the foreground
+    /// for its menu, and when it closes with no command window to take over, the desktop would.
+    /// </summary>
+    public static void ReclaimForeground(nint hwnd, int hostProcessId)
+    {
+        var front = PInvoke.GetForegroundWindow();
+        uint owner = 0;
+        if (front != HWND.Null)
+        {
+            _ = PInvoke.GetWindowThreadProcessId(front, &owner);
+        }
+
+        if (front == HWND.Null || owner == (uint)hostProcessId)
+        {
+            PInvoke.SetForegroundWindow(new HWND(hwnd));
+        }
+    }
 
     /// <summary>Screen position of the mouse pointer.</summary>
     public static (int X, int Y) CursorPosition()
@@ -40,12 +64,15 @@ internal static unsafe class ShellContextMenu
         return (point.X, point.Y);
     }
 
-    /// <summary>Shows the menu for <paramref name="paths"/> at a screen point and runs what the user picks.</summary>
-    public static void Show(nint ownerHwnd, IReadOnlyList<string> paths, int x, int y)
+    /// <summary>
+    /// Shows the menu for <paramref name="paths"/> at a screen point and runs what the user picks. True when a command
+    /// was picked (and has run).
+    /// </summary>
+    public static bool Show(nint ownerHwnd, IReadOnlyList<string> paths, int x, int y, ShellMenuHooks? hooks = null)
     {
         if (paths.Count == 0)
         {
-            return;
+            return false;
         }
 
         var hwnd = new HWND(ownerHwnd);
@@ -77,6 +104,16 @@ internal static unsafe class ShellContextMenu
 
             popup = PInvoke.CreatePopupMenu();
             menu.QueryContextMenu(popup, 0, FirstId, LastId, PInvoke.CMF_NORMAL | PInvoke.CMF_EXPLORE).ThrowOnFailure();
+            if (hooks?.Cancelled?.Invoke() == true)
+            {
+                return false; // the app withdrew the request while the extensions were adding their items
+            }
+
+            hooks?.Shown?.Invoke();
+            if (hooks?.TakeForeground == true)
+            {
+                PInvoke.SetForegroundWindow(hwnd); // a menu opened from a window that is not in front never closes on a click elsewhere
+            }
 
             PInvoke.SetWindowSubclass(hwnd, Hook, SubclassId, 0);
             int chosen;
@@ -91,18 +128,22 @@ internal static unsafe class ShellContextMenu
 
             if (chosen >= FirstId)
             {
+                hooks?.Chosen?.Invoke();
                 var info = new CMINVOKECOMMANDINFOEX
                 {
                     cbSize = (uint)sizeof(CMINVOKECOMMANDINFOEX),
                     fMask = CmicMaskUnicode | CmicMaskPtInvoke,
-                    hwnd = hwnd,
+                    hwnd = hooks?.InvokeParent is { } parent and not 0 ? new HWND(parent) : hwnd,
                     lpVerb = new PCSTR((byte*)(nint)(chosen - FirstId)),
                     lpVerbW = new PCWSTR((char*)(nint)(chosen - FirstId)),
                     nShow = (int)SHOW_WINDOW_CMD.SW_SHOWNORMAL,
                     ptInvoke = new System.Drawing.Point(x, y),
                 };
                 menu.InvokeCommand((CMINVOKECOMMANDINFO*)&info);
+                return true;
             }
+
+            return false;
         }
         finally
         {
@@ -162,3 +203,11 @@ internal static unsafe class ShellContextMenu
         return PInvoke.DefSubclassProc(hwnd, msg, wParam, lParam);
     }
 }
+
+/// <summary>What the host needs to know of a menu's progress, and how it differs from one shown in the app itself.</summary>
+/// <param name="Shown">Called when the extensions have added their items, just before the menu appears.</param>
+/// <param name="Chosen">Called when the user has picked a command, just before it runs.</param>
+/// <param name="Cancelled">True when the request was withdrawn: a menu not up yet is not shown.</param>
+/// <param name="InvokeParent">The window a command's dialogs belong to: the app's, when the menu's owner is the host's own.</param>
+/// <param name="TakeForeground">The menu's owner is not in front yet (it is the host's hidden window).</param>
+internal sealed record ShellMenuHooks(Action? Shown, Action? Chosen, Func<bool>? Cancelled, nint InvokeParent, bool TakeForeground);

@@ -98,4 +98,10 @@ public sealed class AppSettings
     /// container put back to an older state (<see cref="Remote.PceKnownGenerations"/>).
     /// </summary>
     public Dictionary<string, ulong> PceGenerations { get; set; } = [];
+
+    /// <summary>
+    /// The Windows context menu is built and shown in a process of its own, so that a shell extension that hangs or
+    /// crashes cannot take the app down. False (by hand, in this file) shows it in the app itself, as before 1.17.
+    /// </summary>
+    public bool ShellHost { get; set; } = true;
 }
