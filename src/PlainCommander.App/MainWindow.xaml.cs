@@ -524,6 +524,7 @@ public sealed partial class MainWindow : Window
         }
 
         _shellHost?.Dispose();
+        (App.FileDetails as IDisposable)?.Dispose();
         SaveOnce();
     }
 

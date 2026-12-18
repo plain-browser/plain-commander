@@ -139,3 +139,16 @@ internal sealed unsafe class WindowsShellMenuRunner(int appProcessId) : IShellMe
         return _window;
     }
 }
+
+/// <summary><c>PlainCommander.exe --details-host &lt;app process id&gt;</c>: file properties are read here (see <see cref="DetailsHostServer"/>).</summary>
+internal static class DetailsHostMain
+{
+    public const string Switch = "--details-host";
+
+    public static int Run()
+    {
+        using var input = new StreamReader(Console.OpenStandardInput(), HostLines.Utf8, detectEncodingFromByteOrderMarks: false);
+        using var output = new StreamWriter(Console.OpenStandardOutput(), HostLines.Utf8) { AutoFlush = true };
+        return new DetailsHostServer(input, output, new PlainCommander.Core.Details.WindowsFileDetails()).Run();
+    }
+}

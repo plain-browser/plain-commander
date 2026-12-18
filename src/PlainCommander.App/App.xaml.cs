@@ -55,7 +55,7 @@ public partial class App : Application
                 new RemoteSetup(dialogs, Secrets),
                 ElevationService.IsAdministrator || ElevationService.IsDisabled ? null : Elevation,
                 new ClipboardService(),
-                new PlainCommander.Core.Details.WindowsFileDetails(),
+                FileDetails,
                 new DiskImages(OwnerWindow),
                 new PlainCommander.Core.Undo.WindowsRecycleBinRestore(),
                 PlainCommander.Core.FileSystem.CloudFolders.Find,
@@ -68,6 +68,19 @@ public partial class App : Application
     public static new App Current => (App)Application.Current;
 
     public IServiceProvider Services { get; }
+
+    /// <summary>
+    /// File properties for the detail column. Read by the property handlers Windows has installed (codecs, Office,
+    /// archivers), so they run in a process of their own (<c>--details-host</c>) unless "shellHost" is off in the settings.
+    /// </summary>
+    internal static PlainCommander.Core.Details.IFileDetailsProvider FileDetails { get; } = CreateFileDetails();
+
+    private static PlainCommander.Core.Details.IFileDetailsProvider CreateFileDetails() =>
+        Environment.ProcessPath is { } program && new SettingsStore(SettingsStore.DefaultPath).Load().ShellHost
+            ? new PlainCommander.Core.ShellHost.DetailsHostClient(new PlainCommander.Core.ShellHost.ProcessHostLauncher(
+                program,
+                [PlainCommander.App.Services.DetailsHostMain.Switch, Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture)]))
+            : new PlainCommander.Core.Details.WindowsFileDetails();
 
     /// <summary>The "as administrator" helper process, started on first use.</summary>
     internal ElevationService Elevation { get; } = new();

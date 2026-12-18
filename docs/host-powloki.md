@@ -1,6 +1,6 @@
 # Rozszerzenia powłoki w osobnym procesie — plan
 
-Stan: etapy 1 i 2 zrobione 2026-12-18 (niescommitowane), etapy 3–5 przed nami. Pomysł z Arke (jego `--shell-host`); kod piszemy sami,
+Stan: etapy 1 i 2 zrobione i scommitowane (07993f3), etap 3 (właściwości) zrobiony 2026-12-18 bez ikon i niescommitowany, etapy 4–5 przed nami. Pomysł z Arke (jego `--shell-host`); kod piszemy sami,
 bo Arke ma licencję AGPL, a my MPL-2.0.
 
 ## 1. Po co
@@ -150,3 +150,30 @@ zostało usunięte z rejestru.
 Nie sprawdzone: skala 150% (menu ustawia punkt w pikselach ekranu, bez przeliczeń w pomocniku, ale na VM nie
 zmieniano skali), pakiet Sklepu (ta sama ścieżka, zbudowany z innej tożsamości), okno Właściwości jako dziecko okna
 aplikacji (zostaje samodzielne), pierwsze menu po starcie (czas ładowania wtyczek na prawdziwym komputerze).
+
+## 11. Etap 3 — właściwości plików (2026-12-18)
+
+**Zrobione: tylko właściwości.** Kolumna szczegółów (wymiary, data zdjęcia, czas nagrania, wersja programu) oraz
+sortowanie i filtrowanie po niej czytają obsługę właściwości zainstalowaną w Windows (kodeki, Office, archiwizatory).
+To ona ładuje cudzy kod do procesu, więc działa teraz w `PlainCommander.exe --details-host <pid>`:
+`DetailsHostServer` (Core) czyta żądania wierszami i odpowiada do 8 naraz, `DetailsHostClient` (Core) jest
+`IFileDetailsProvider` wołanym z wielu wątków roboczych. Klient: limit 15 s na plik (po nim pomocnik jest zabijany, a
+najstarszy plik, domniemany winowajca, nie jest pytany ponownie, reszta idzie na nowy pomocnik), pomocnik, który ginie
+sam, zabiera pliki, które trzymał (nie są pytane ponownie), a po 3 śmierciach w minutę klient odpuszcza na minutę.
+Wyłącznik ten sam: `shellHost: false` czyta w procesie aplikacji. Testy: 11 w `DetailsHostTests`.
+
+**Pomiar (VM, 3000 plików: 1500 JPG i 1500 DLL, 8 wątków, wiele przebiegów):** w procesie 842 µs na plik, przez
+pomocnika 925 µs (ok. 10% więcej, czyli ok. 80 µs na rozmowę); zimny start pomocnika nie jest zauważalny. Pełny odczyt
+2909 plików przy sortowaniu po kolumnie: 4,7 s.
+
+**Sprawdzone na VM:** kolumna wymiarów pokazuje wartości, sortowanie po niej czyta wszystko, zabicie pomocnika w
+trakcie kosztuje 8 plików (log: „The details host ended while reading 8 files”), aplikacja żyje, nowy pomocnik
+startuje sam, po wyjściu z aplikacji nie zostaje żaden proces.
+
+**Ikony: zostają w procesie aplikacji.** Powód: ikony typów plików czyta się z rejestru bez dotykania dysku
+(`SHGFI_USEFILEATTRIBUTES`), a ikony `.exe`, `.lnk`, `.ico` z zasobów pliku, bez obsługi rozszerzeń innych
+producentów. Przeniesienie ich wymagałoby przesyłania bitmap (4 KB na ikonę) i dałoby mało. Do przemyślenia, gdyby
+ktoś zgłosił awarię przy ikonie.
+
+Nie sprawdzone: rzeczywista wadliwa obsługa właściwości (symulowałem śmierć procesu, nie awarię kodeka), pakiet
+Sklepu.
