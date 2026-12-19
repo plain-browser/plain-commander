@@ -1014,6 +1014,11 @@ nowych plików i zgłoszą „Not a Plain Commander encrypted file”).
 
 ### Etap 24 — `.pce` na S3: kontener rozłożony na obiekty — zrobiony 2026-11-20 (kroki 1–7), wydanie 1.16.0 przygotowane
 
+Wydanie 1.17.1 (2026-12-19, commit poprawki + podniesienie wersji): anulowanie zawieszonego kasowania w pomocniku
+akcji kończy się anulowaniem, nie `IOException` (kolejność: najpierw żądania, potem zabicie pomocnika); test
+równoległy `DetailsHostTests` z własnym długim limitem (tag v1.17.0 nie przeszedł testów w `store.yml` na wolnym
+runnerze, więc Sklep dostaje 1.17.1). Notatki `docs/release-notes-1.17.1.md`.
+
 Wydanie 1.17.0 (2026-12-19, commity 07993f3, 8bd6177, f74a78c + podniesienie wersji): rozszerzenia powłoki w osobnych
 procesach — menu kontekstowe (`--shell-host`), właściwości plików w kolumnie szczegółów (`--details-host`), Enter na
 pliku i silnik Kosza Windows (`--actions-host`); ikony zostają w aplikacji. Wyłącznik `shellHost` w `settings.json`.
