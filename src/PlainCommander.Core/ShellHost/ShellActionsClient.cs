@@ -163,12 +163,15 @@ public sealed class ShellActionsClient : IDisposable
         /// <summary>Ends the host. <paramref name="culprit"/> fails with <paramref name="why"/>, the others with a note that the host is gone.</summary>
         public void End(Exception why, Pending culprit)
         {
-            if (Interlocked.Exchange(ref _ended, 1) == 0)
+            var first = Interlocked.Exchange(ref _ended, 1) == 0;
+
+            // Before the kill: the end of the host's output makes the reader fail everything with a plain IOException,
+            // and the request that was cancelled must get its cancellation, not that.
+            FailAll(new IOException("The shell helper was ended."), culprit, why);
+            if (first)
             {
                 _process.Kill();
             }
-
-            FailAll(new IOException("The shell helper was ended."), culprit, why);
         }
 
         /// <summary>The app is closing: the host finishes what it has (a recycle the user started) and leaves.</summary>

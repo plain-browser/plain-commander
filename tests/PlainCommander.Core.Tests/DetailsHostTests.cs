@@ -51,6 +51,9 @@ public sealed class DetailsHostTests : IDisposable
     public void Many_threads_read_at_once_and_each_gets_its_own_answer()
     {
         _launcher.Provider = path => new FileDetails(Width: int.Parse(path[(path.LastIndexOf('\\') + 1)..path.LastIndexOf('.')], System.Globalization.CultureInfo.InvariantCulture));
+        // A slow build machine can stall a thread for longer than the short limit the hang tests use: this one is about
+        // answers reaching the right readers, not about time.
+        using var client = new DetailsHostClient(_launcher) { ReadTimeout = TimeSpan.FromSeconds(60) };
         var wrong = new ConcurrentBag<int>();
 
         // As the app reads: a handful of worker threads (Parallel.ForEach with the panel's 8 readers).
@@ -59,14 +62,14 @@ public sealed class DetailsHostTests : IDisposable
             new ParallelOptions { MaxDegreeOfParallelism = 8 },
             i =>
             {
-                if (_client.Read($"C:\\p\\{i}.jpg").Width != i)
+                if (client.Read($"C:\\p\\{i}.jpg").Width != i)
                 {
                     wrong.Add(i);
                 }
             });
 
         wrong.Should().BeEmpty();
-        _client.Starts.Should().Be(1);
+        client.Starts.Should().Be(1);
     }
 
     [Fact]
