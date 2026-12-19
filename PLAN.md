@@ -1019,6 +1019,11 @@ akcji kończy się anulowaniem, nie `IOException` (kolejność: najpierw żądan
 równoległy `DetailsHostTests` z własnym długim limitem (tag v1.17.0 nie przeszedł testów w `store.yml` na wolnym
 runnerze, więc Sklep dostaje 1.17.1). Notatki `docs/release-notes-1.17.1.md`.
 
+Wydanie 1.18.0 (2026-12-19): polecenia aplikacji pakietowych w menu prawego przycisku („Edytuj w Notatniku”, „Otwórz w
+Terminalu”, Paint, Zdjęcia, Clipchamp: `IExplorerCommand` z manifestów, `PackagedMenu` w App i `PackagedMenuCatalog`
+w Core z 19 testami), budowane w pomocniku menu z limitem 3 s na wszystkie aplikacje; sprawdzone na VM w Debug i w
+MSIX. Brak ikon tych pozycji i menu tła folderu. Opis `docs/host-powloki.md` §13, notatki `docs/release-notes-1.18.0.md`.
+
 Wydanie 1.17.0 (2026-12-19, commity 07993f3, 8bd6177, f74a78c + podniesienie wersji): rozszerzenia powłoki w osobnych
 procesach — menu kontekstowe (`--shell-host`), właściwości plików w kolumnie szczegółów (`--details-host`), Enter na
 pliku i silnik Kosza Windows (`--actions-host`); ikony zostają w aplikacji. Wyłącznik `shellHost` w `settings.json`.

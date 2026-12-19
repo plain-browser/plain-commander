@@ -1,1 +1,1 @@
-A shell extension, codec or file handler that hangs or crashes can no longer take Plain Commander down: the right-click menu, file properties, opening files and the Recycle Bin's shell engine now run in helper processes.
+The right-click menu now includes the commands of installed apps, such as "Edit in Notepad", "Open in Terminal" and "Edit with Paint", which Windows' classic menu does not list.
