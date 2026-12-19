@@ -1014,6 +1014,11 @@ nowych plików i zgłoszą „Not a Plain Commander encrypted file”).
 
 ### Etap 24 — `.pce` na S3: kontener rozłożony na obiekty — zrobiony 2026-11-20 (kroki 1–7), wydanie 1.16.0 przygotowane
 
+Wydanie 1.17.0 (2026-12-19, commity 07993f3, 8bd6177, f74a78c + podniesienie wersji): rozszerzenia powłoki w osobnych
+procesach — menu kontekstowe (`--shell-host`), właściwości plików w kolumnie szczegółów (`--details-host`), Enter na
+pliku i silnik Kosza Windows (`--actions-host`); ikony zostają w aplikacji. Wyłącznik `shellHost` w `settings.json`.
+Plan, pomiary i wyniki testów: `docs/host-powloki.md`. Notatki `docs/release-notes-1.17.0.md`.
+
 Wydanie 1.16.5 (2026-12-18, commit 00d21d9 + podniesienie wersji): szybka sieć — przy listowaniu folderu sieciowego
 równolegle sonda TCP 445 serwera (1,5 s); martwy serwer zgłaszany od razu, ostatnia znana zawartość folderu z dopiskiem
 w stopce, ponowne pytanie co 2 s przy wiszącym listowaniu. Naprawione zawieszanie okna na martwym serwerze: Enter na

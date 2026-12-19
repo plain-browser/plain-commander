@@ -1,6 +1,6 @@
 # Rozszerzenia powłoki w osobnym procesie — plan
 
-Stan: etapy 1 i 2 zrobione i scommitowane (07993f3), etap 3 (właściwości, bez ikon) scommitowany (8bd6177), etap 4 (otwieranie plików i kosz) zrobiony 2026-12-18 i niescommitowany, etap 5 (wydanie) przed nami. Pomysł z Arke (jego `--shell-host`); kod piszemy sami,
+Stan: etapy 1–4 scommitowane (07993f3, 8bd6177, f74a78c), etap 5: wydane jako 1.17.0 2026-12-19. Pomysł z Arke (jego `--shell-host`); kod piszemy sami,
 bo Arke ma licencję AGPL, a my MPL-2.0.
 
 ## 1. Po co

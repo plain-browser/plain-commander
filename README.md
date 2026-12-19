@@ -81,7 +81,7 @@ the last file operation with `Ctrl+Z`.
   under the cursor, `Ctrl+P` the path.
 - Folders with 100,000+ entries open quickly; sorting by name, extension, date (modified or created), size.
 - **Folder sizes** are calculated in the background (optional) and take part in size sorting.
-- **Shell context menu** on right-click, and file properties (`Alt+Enter`).
+- **Shell context menu** on right-click, and file properties (`Alt+Enter`). The menu, the detail column's properties, opening files with `Enter` and the Recycle Bin's shell engine run in helper processes of the same program, so a shell extension, codec or file type handler that hangs or crashes cannot take the window down (`"shellHost": false` in `settings.json` turns this off).
 - Drag and drop between panels (with `Shift` to move), into and out of Explorer.
 
 ### Marking, searching and filtering

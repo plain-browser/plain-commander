@@ -1,1 +1,1 @@
-A silent file server no longer stalls the panel: within seconds it says the server isn't answering and shows the folder's last known contents. Opening a file or typing a path on a dead server no longer freezes the window.
+A shell extension, codec or file handler that hangs or crashes can no longer take Plain Commander down: the right-click menu, file properties, opening files and the Recycle Bin's shell engine now run in helper processes.
