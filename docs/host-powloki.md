@@ -199,3 +199,45 @@ procesie aplikacji; Cancel przy otwartym pytaniu kończy pomocnika i oba okna, p
 **Nie sprawdzone:** zgoda UAC przy uruchamianiu pliku wymagającego administratora, prawdziwy zawieszony typ pliku,
 pakiet Sklepu. Czas Enter → program: nie mierzony osobno (pomocnik jest już uruchomiony po pierwszym użyciu; pierwsze
 otwarcie w sesji płaci start procesu).
+
+## 13. Polecenia aplikacji pakietowych w menu (2026-12-19)
+
+**Problem.** Klasyczny `IContextMenu` (jedyne, co budowaliśmy) nie zawiera poleceń, które aplikacje ze Sklepu
+deklarują w manifeście (`windows.fileExplorerContextMenus`, klasa COM z `IExplorerCommand`): „Edytuj w Notatniku”,
+„Otwórz w Terminalu”, „Edytuj za pomocą Painta / Clipchampa / Zdjęć”. Eksplorator dokłada je do własnego menu.
+Zmierzone na VM (Windows 11, build 26300): w zrzucie klasycznego menu ich nie było, choć sześć pakietów je rejestruje.
+Files obsługuje to osobno (`Files.App.Server`, `ModernContextMenuBackend`), my do wersji 1.17.1 nie.
+
+**Zrobione.** `PackagedMenu` (App) dokłada te polecenia do tego samego menu, w tym samym procesie, który je buduje
+(pomocnik; przy wyłączonym `shellHost` aplikacja). Podział:
+- Core `PackagedMenuCatalog`: czysta logika. Czyta manifest (`ReadManifest`), trzyma polecenia według typów pozycji
+  (`*`, `.txt`, `Directory`, `Drive`, `Directory\Background`) i dobiera te, które pasują do **każdej** zaznaczonej
+  pozycji, pogrupowane według aplikacji. 19 testów (`PackagedMenuCatalogTests`), w tym prawdziwe manifesty Notatnika
+  i Terminala.
+- App `PackagedMenu`: lista pakietów z `PackageManager.FindPackagesForUser` (publiczne API; Files używa
+  nieudokumentowanego `Windows.Internal.FileExplorerAppExtension`), manifest czytany tylko tam, gdzie występuje
+  nazwa rozszerzenia. Katalog buduje się **raz na proces, w tle** (pomocnik zaczyna od razu po starcie). Polecenie
+  tworzone przez `Type.GetTypeFromCLSID` + `IInitializeCommand`, potem `GetState` / `GetFlags` / `GetTitle`,
+  podpolecenia przez `EnumSubCommands` (do głębokości 3). Pozycje dostają identyfikatory od 0x8000, nad zakresem
+  klasycznym (1–0x7FFF), i trafiają przed pierwszy separator menu (przy czasownikach otwierania). Aplikacja z jednym
+  poleceniem pokazuje je wprost, z kilkoma — w podmenu o jej nazwie.
+- Odporność: wszystkie aplikacje razem mają 3 s (`CoEnableCallCancellation` + `CoCancelCall` przerywają wywołania
+  do innych procesów); aplikacja, która nie zdąży, trafia na minutę na listę „zawieszonych” i jest pomijana. Katalog
+  nie gotowy w 3 s = pierwsze menu bez tych poleceń, następne już z nimi. Wyjątki z jednego polecenia nie psują
+  reszty menu. Pętla w kodzie, który działa w naszym procesie, zostaje sprawą pomocnika: po 20 s jest zabijany.
+- Pierwszy plan: polecenie wraca, zanim okno aplikacji się pojawi (Notatnik podnosi się chwilę później). Pomocnik,
+  który odpowiedziałby od razu, oddałby pierwszy plan aplikacji i okno Notatnika tylko migałoby na pasku. Dlatego po
+  `Invoke` pomocnik czeka (do 1,5 s) aż pierwszy plan przejdzie do innego procesu; wcześniej woła
+  `AllowSetForegroundWindow(ASFW_ANY)` i `CoAllowSetForegroundWindow` na poleceniu.
+
+**Sprawdzone na VM** (wersja Debug i podpisany MSIX z tożsamością pakietu, 1.17.99 zbudowane tylko do testu, potem
+usunięte i przywrócone 1.17.1): menu pliku `.txt` ma „Edytuj w Notatniku” i „Zapytaj funkcję Copilot”, `.png` także
+Clipchamp, Paint i Zdjęcia, folder „Otwórz w Terminalu”; Notatnik otwiera `a.txt` na wierzchu, Terminal startuje w
+`C:\work\mt\dir`, Paint otwiera `b.png` także z pakietu MSIX. `FindPackagesForUser` działa pod tożsamością pakietu
+bez dodatkowej zdolności w manifeście. Cały zestaw testów Core: 1138 zielonych.
+
+**Nie sprawdzone / ograniczenia:** ikony pozycji (klasyczne mają je z `IContextMenu`, polecenia pakietowe na razie
+bez), menu tła folderu (aplikacja pokazuje menu tylko dla zaznaczonych elementów), „widoczność” poleceń według
+warunków, które Eksplorator czyta ze stanu pakietów (czytamy sam manifest), polecenia dostawców chmury (OneDrive),
+prawdziwa zawieszona aplikacja (limit 3 s i lista „zawieszonych” nie zostały ani razu wywołane), czas budowy katalogu
+na komputerze z setkami pakietów, skala ekranu 150%, wersja ze Sklepu.

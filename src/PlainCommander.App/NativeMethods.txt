@@ -61,3 +61,16 @@ AllowSetForegroundWindow
 OleInitialize
 OleFlushClipboard
 OleUninitialize
+IExplorerCommand
+IEnumExplorerCommand
+IInitializeCommand
+IObjectWithSite
+InsertMenu
+GetMenuItemCount
+GetMenuState
+MENU_ITEM_FLAGS
+CoEnableCallCancellation
+CoCancelCall
+CoDisableCallCancellation
+GetCurrentThreadId
+CoAllowSetForegroundWindow

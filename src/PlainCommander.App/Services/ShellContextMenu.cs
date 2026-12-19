@@ -80,6 +80,7 @@ internal static unsafe class ShellContextMenu
         IShellItemArray? items = null;
         IContextMenu? menu = null;
         var popup = HMENU.Null;
+        PackagedMenu? packaged = null;
         try
         {
             for (var i = 0; i < paths.Count; i++)
@@ -104,6 +105,7 @@ internal static unsafe class ShellContextMenu
 
             popup = PInvoke.CreatePopupMenu();
             menu.QueryContextMenu(popup, 0, FirstId, LastId, PInvoke.CMF_NORMAL | PInvoke.CMF_EXPLORE).ThrowOnFailure();
+            packaged = PackagedMenu.AddTo(popup, items, paths); // "Edit in Notepad" and the like: the classic handlers do not list them
             if (hooks?.Cancelled?.Invoke() == true)
             {
                 return false; // the app withdrew the request while the extensions were adding their items
@@ -124,6 +126,18 @@ internal static unsafe class ShellContextMenu
             finally
             {
                 PInvoke.RemoveWindowSubclass(hwnd, Hook, SubclassId);
+            }
+
+            if (packaged is not null && packaged.Owns((uint)chosen))
+            {
+                hooks?.Chosen?.Invoke();
+                packaged.Invoke((uint)chosen);
+                if (hooks?.TakeForeground == true)
+                {
+                    WaitForForegroundToLeave();
+                }
+
+                return true;
             }
 
             if (chosen >= FirstId)
@@ -149,6 +163,7 @@ internal static unsafe class ShellContextMenu
         {
             _menu2 = null;
             _menu3 = null;
+            packaged?.Dispose();
             if (popup != HMENU.Null)
             {
                 PInvoke.DestroyMenu(popup);
@@ -171,6 +186,32 @@ internal static unsafe class ShellContextMenu
                     PInvoke.CoTaskMemFree(pidl);
                 }
             }
+        }
+    }
+
+    /// <summary>
+    /// A packaged app's command returns before its window is up (Notepad raises itself a moment later). The host holds
+    /// the foreground until then: if it answered now, the app would take the foreground back first and the window that
+    /// is about to open would only flash in the taskbar. Gives up after a second and a half.
+    /// </summary>
+    private static void WaitForForegroundToLeave()
+    {
+        var self = (uint)Environment.ProcessId;
+        for (var waited = 0; waited < 1500; waited += 50)
+        {
+            var front = PInvoke.GetForegroundWindow();
+            uint owner = 0;
+            if (front != HWND.Null)
+            {
+                _ = PInvoke.GetWindowThreadProcessId(front, &owner);
+            }
+
+            if (front != HWND.Null && owner != self)
+            {
+                return;
+            }
+
+            Thread.Sleep(50);
         }
     }
 

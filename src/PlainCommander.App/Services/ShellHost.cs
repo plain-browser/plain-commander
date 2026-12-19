@@ -18,6 +18,7 @@ internal static class ShellHostMain
     public static unsafe int Run(int appProcessId)
     {
         PInvoke.OleInitialize(null); // the clipboard of a Copy from the menu, and the menu's drag-and-drop, need OLE
+        PackagedMenu.Prewarm(); // the apps' own menu commands: read the packages while the app is still sending the first request
         try
         {
             using var input = new StreamReader(Console.OpenStandardInput(), HostLines.Utf8, detectEncodingFromByteOrderMarks: false);
