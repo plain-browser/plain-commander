@@ -13,6 +13,14 @@ public sealed class ShellHostTests : IDisposable
     /// <summary>The limit while nothing is meant to hang: a slow build machine must not trip it.</summary>
     private static readonly TimeSpan Calm = TimeSpan.FromSeconds(30);
 
+    static ShellHostTests()
+    {
+        // These tests block threads of the pool (the clients wait for answers) while the fake host that answers them
+        // also needs pool threads. A two-core build machine starts new ones slowly, and the limits of a hang case
+        // then run out on requests that were fine: the real host is a process of its own and never competes.
+        ThreadPool.SetMinThreads(64, 64);
+    }
+
     private readonly FakeLauncher _launcher = new();
     private readonly ShellHostClient _client;
 
@@ -122,7 +130,7 @@ public sealed class ShellHostTests : IDisposable
         var stuck = _launcher.Next(r => r.HangsBeforeShowing());
         _launcher.Next(r => r.Closes());
 
-        _client.ShowTimeout = TimeSpan.FromMilliseconds(500);
+        _client.ShowTimeout = TimeSpan.FromSeconds(1.5);
         var result = await Soon(Menu());
         _client.ShowTimeout = Calm;
 
