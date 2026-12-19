@@ -30,7 +30,7 @@ public sealed class DetailsHostClient : IFileDetailsProvider, IDisposable
     }
 
     /// <summary>How long one file may take before the host is taken for stuck.</summary>
-    public TimeSpan ReadTimeout { get; init; } = TimeSpan.FromSeconds(15);
+    public TimeSpan ReadTimeout { get; set; } = TimeSpan.FromSeconds(15);
 
     public int MaxDeaths { get; init; } = 3;
 

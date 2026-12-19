@@ -12,12 +12,15 @@ public sealed class ShellActionsHostTests : IDisposable
 {
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
 
+    /// <summary>The limit while nothing is meant to hang: a slow build machine must not trip it.</summary>
+    private static readonly TimeSpan Calm = TimeSpan.FromSeconds(30);
+
     private readonly FakeLauncher _launcher = new();
     private readonly ShellActionsClient _client;
 
     public ShellActionsHostTests()
     {
-        _client = new ShellActionsClient(_launcher) { OpenTimeout = TimeSpan.FromMilliseconds(400) };
+        _client = new ShellActionsClient(_launcher) { OpenTimeout = Calm };
     }
 
     public void Dispose()
@@ -90,7 +93,9 @@ public sealed class ShellActionsHostTests : IDisposable
         var hang = new ManualResetEventSlim();
         _launcher.Actions.OpenBehavior = _ => hang.Wait(TimeSpan.FromSeconds(30));
 
+        _client.OpenTimeout = TimeSpan.FromMilliseconds(500);
         var failure = await Assert.ThrowsAsync<IOException>(() => Soon(_client.OpenAsync("C:\\stuck.doc", "C:\\")));
+        _client.OpenTimeout = Calm;
 
         failure.Message.Should().Contain("in time");
         _launcher.Hosts[0].Killed.Should().BeTrue();

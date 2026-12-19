@@ -119,7 +119,7 @@ public sealed class ShellHostClient : IDisposable
     }
 
     /// <summary>From the request to the menu being on screen. Past this the host is taken for stuck and ended.</summary>
-    public TimeSpan ShowTimeout { get; init; } = TimeSpan.FromSeconds(20);
+    public TimeSpan ShowTimeout { get; set; } = TimeSpan.FromSeconds(20);
 
     public async Task<ShellMenuResult> ShowMenuAsync(IReadOnlyList<string> paths, int x, int y, long owner, CancellationToken cancellationToken = default)
     {

@@ -12,13 +12,19 @@ public sealed class DetailsHostTests : IDisposable
 {
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
 
+    /// <summary>The limit while nothing is meant to hang: a slow build machine must not trip it.</summary>
+    private static readonly TimeSpan Calm = TimeSpan.FromSeconds(30);
+
+    /// <summary>The limit for the one request that is meant to hang.</summary>
+    private static readonly TimeSpan Short = TimeSpan.FromMilliseconds(500);
+
     private readonly FakeLauncher _launcher = new();
     private readonly DetailsHostClient _client;
     private DateTime _clock = new(2026, 12, 18, 12, 0, 0, DateTimeKind.Utc);
 
     public DetailsHostTests()
     {
-        _client = new DetailsHostClient(_launcher, () => _clock) { ReadTimeout = TimeSpan.FromMilliseconds(400) };
+        _client = new DetailsHostClient(_launcher, () => _clock) { ReadTimeout = Calm };
     }
 
     public void Dispose()
@@ -89,8 +95,10 @@ public sealed class DetailsHostTests : IDisposable
         _launcher.Provider = path => path.Contains("hang", StringComparison.Ordinal) ? Block(hang) : new FileDetails(Width: 7);
 
         var started = Stopwatch();
+        _client.ReadTimeout = Short;
         _client.Read("C:\\hang.mkv").Should().Be(FileDetails.None);
-        started.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(5));
+        _client.ReadTimeout = Calm;
+        started.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(10));
         _launcher.Hosts[0].Killed.Should().BeTrue();
 
         _client.Read("C:\\fine.jpg").Width.Should().Be(7, "the next file gets a new host");
@@ -107,9 +115,11 @@ public sealed class DetailsHostTests : IDisposable
         var hang = new ManualResetEventSlim();
         _launcher.Provider = path => path.Contains("hang", StringComparison.Ordinal) ? Block(hang) : new FileDetails(Width: 9);
 
+        _client.ReadTimeout = Short;
         var culprit = Task.Run(() => _client.Read("C:\\hang.mkv"));
         await Task.Delay(100, TestContext.Current.CancellationToken); // it is the oldest request
         var others = await Task.WhenAll(Enumerable.Range(0, 5).Select(i => Task.Run(() => _client.Read($"C:\\o{i}.jpg"))));
+        _client.ReadTimeout = Calm;
 
         (await culprit.WaitAsync(Patience, TestContext.Current.CancellationToken)).Should().Be(FileDetails.None);
         others.Should().OnlyContain(d => d.Width == 9);

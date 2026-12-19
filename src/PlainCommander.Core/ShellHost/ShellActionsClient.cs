@@ -30,7 +30,7 @@ public sealed class ShellActionsClient : IDisposable
     /// How long the shell may take to start a program. Long, because a program that needs the user's consent (UAC)
     /// keeps the call waiting for as long as the user thinks.
     /// </summary>
-    public TimeSpan OpenTimeout { get; init; } = TimeSpan.FromMinutes(5);
+    public TimeSpan OpenTimeout { get; set; } = TimeSpan.FromMinutes(5);
 
     /// <summary>How many times the host has been started (for tests and the log).</summary>
     public int Starts { get; private set; }

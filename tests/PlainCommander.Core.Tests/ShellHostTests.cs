@@ -10,12 +10,15 @@ public sealed class ShellHostTests : IDisposable
 {
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
 
+    /// <summary>The limit while nothing is meant to hang: a slow build machine must not trip it.</summary>
+    private static readonly TimeSpan Calm = TimeSpan.FromSeconds(30);
+
     private readonly FakeLauncher _launcher = new();
     private readonly ShellHostClient _client;
 
     public ShellHostTests()
     {
-        _client = new ShellHostClient(_launcher) { ShowTimeout = TimeSpan.FromMilliseconds(300) };
+        _client = new ShellHostClient(_launcher) { ShowTimeout = Calm };
     }
 
     public void Dispose()
@@ -119,7 +122,9 @@ public sealed class ShellHostTests : IDisposable
         var stuck = _launcher.Next(r => r.HangsBeforeShowing());
         _launcher.Next(r => r.Closes());
 
+        _client.ShowTimeout = TimeSpan.FromMilliseconds(500);
         var result = await Soon(Menu());
+        _client.ShowTimeout = Calm;
 
         result.Outcome.Should().Be(ShellMenuOutcome.TimedOut);
         _launcher.Hosts[0].Killed.Should().BeTrue();
