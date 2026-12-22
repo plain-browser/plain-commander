@@ -57,9 +57,23 @@ public sealed class FtpsCertificateTests
         commands.Should().Contain("PASS " + Password);
     }
 
+    [Fact]
+    public void Windows_uses_the_GnuTLS_of_this_repository()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Elsewhere the system's GnuTLS is used.");
+        var library = NativeLibrary.Load(Path.Combine(AppContext.BaseDirectory, "libgnutls-30.dll"));
+        var checkVersion = Marshal.GetDelegateForFunctionPointer<CheckVersion>(NativeLibrary.GetExport(library, "gnutls_check_version"));
+
+        Marshal.PtrToStringAnsi(checkVersion(IntPtr.Zero)).Should().Be("3.8.14");
+        Directory.GetFiles(AppContext.BaseDirectory, "libnettle*.dll").Should().BeEmpty("the package's own GnuTLS 3.8.0 must not come along");
+    }
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate IntPtr CheckVersion(IntPtr required);
+
     private static void SkipWithoutGnuTls()
     {
-        // The package brings the library for Windows x64; elsewhere the system's is used.
+        // On Windows the library is in third_party/gnutls; elsewhere the system's is used.
         if (!OperatingSystem.IsWindows() && !NativeLibrary.TryLoad("libgnutls.so.30", out _))
         {
             Assert.Skip("GnuTLS is not installed.");

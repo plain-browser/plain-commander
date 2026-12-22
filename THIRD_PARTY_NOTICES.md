@@ -4,11 +4,12 @@ Plain Commander itself is licensed under the [Mozilla Public License 2.0](LICENS
 components under their own licenses. The versions are the ones pinned in `Directory.Packages.props`; the license of each
 package is the one it declares on NuGet.
 
-## Bundled library
+## Bundled libraries
 
 | Component | License | Notes |
 |---|---|---|
 | **7-Zip** `7z.dll` 26.06 (© 1999-2026 Igor Pavlov), <https://www.7-zip.org/> | GNU LGPL 2.1 or later, with the "unRAR license restriction" for some code; BSD 3-clause and BSD 2-clause for parts | Unmodified, in `third_party/7-Zip` (x64 and arm64) with its license text (`License.txt`, installed next to the program as `7-Zip-License.txt`). Source code: <https://www.7-zip.org/>. The unRAR restriction forbids using the unRAR code to re-create the RAR compression algorithm; Plain Commander only reads rar archives and never writes them. |
+| **GnuTLS** `libgnutls-30.dll` 3.8.14, <https://www.gnutls.org/>, with Nettle 3.10.2, GMP 6.3.0 and libtasn1 4.21.0 linked in | GNU LGPL 2.1 or later (GnuTLS, libtasn1); GNU LGPL 3 or later, or GNU GPL 2 or later (Nettle, GMP) | Built from the unmodified sources by `third_party/gnutls/build.sh` (x64 and arm64), with the license texts (`License.txt`, installed next to the program as `GnuTLS-License.txt`) and the origin of the sources (`README.md`) in the same folder. |
 
 ## NuGet packages
 
@@ -19,7 +20,7 @@ package is the one it declares on NuGet.
 | [CommunityToolkit.Mvvm](https://github.com/CommunityToolkit/dotnet) | 8.4.2 | MIT |
 | [CommunityToolkit.WinUI.Extensions](https://github.com/CommunityToolkit/Windows) and CommunityToolkit.WinUI.Controls.SettingsControls | 8.2.251219 | MIT |
 | [FluentFTP](https://github.com/robinrodricks/FluentFTP) | 55.1.0 | MIT |
-| [FluentFTP.GnuTLS](https://github.com/robinrodricks/FluentFTP) | 1.0.40 | LGPL-2.1-only (bundles GnuTLS, <https://www.gnutls.org/>, whose source code is available there) |
+| [FluentFTP.GnuTLS](https://github.com/robinrodricks/FluentFTP) | 1.0.40 | LGPL-2.1-only (the GnuTLS it bundles is not used, see above) |
 | [Konscious.Security.Cryptography.Argon2](https://github.com/kmaragon/Konscious.Security.Cryptography) and .Blake2 | 1.3.1, 1.1.1 | MIT |
 | [Microsoft.Extensions.DependencyInjection](https://dot.net/) and Abstractions; Microsoft.Extensions.Logging.Abstractions | 10.0.14, 8.0.2, 8.0.3 | MIT |
 | [Microsoft.Windows.CsWin32](https://github.com/microsoft/CsWin32) (build time only) | 0.3.367 | MIT |

@@ -14,6 +14,8 @@
   <ItemGroup>
     <!-- On Windows the archive tests also run through 7-Zip; elsewhere the library is ignored. -->
     <None Include="../../third_party/7-Zip/x64/7z.dll" Link="7z.dll" CopyToOutputDirectory="PreserveNewest" />
+    <!-- GnuTLS for the FTPS tests on Windows; elsewhere the system's is used. -->
+    <None Include="../../third_party/gnutls/x64/libgnutls-30.dll" Link="libgnutls-30.dll" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/PlainCommander.Core/PlainCommander.Core.csproj" />

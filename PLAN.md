@@ -372,7 +372,8 @@ SFTP i FTP uruchomionymi na serwerze testowym tylko na czas testu.
 - Core `Remote/`: `RemotePath`/`RemoteLocation` (adresy `sftp|ftp|ftps://użytkownik@host:port/ścieżka`), `RemoteSite`,
   `IRemoteClient` + `SftpRemoteClient` (SSH.NET 2026.0.0: hasło, keyboard-interactive, klucz z hasłem) i
   `FtpRemoteClient` (FluentFTP 55.1.0; FTPS przez **FluentFTP.GnuTLS 1.0.40**, bo vsftpd wymaga wznowienia sesji TLS
-  na połączeniach danych — SslStream tego nie umie; ALPN wyłączony, bo vsftpd 3.0.5 go odrzuca; dokładne czasy przez
+  na połączeniach danych — SslStream tego nie umie; od 2026-12-22 z własnym GnuTLS 3.8.14 dla x64 i arm64 zamiast
+  dziurawego 3.8.0 z paczki, zob. `third_party/gnutls/README.md`; ALPN wyłączony, bo vsftpd 3.0.5 go odrzuca; dokładne czasy przez
   MDTM, bo LIST starszych plików ma tylko dzień), `RemoteConnections` (logowanie, hasło z Menedżera poświadczeń,
   ponowne pytanie po złym haśle, klucz hosta / certyfikat: znany → bez pytania, „Tylko teraz” do końca sesji,
   zmieniony → ostrzeżenie), `RemoteFileSystem`, operacje `RemoteDownloadOperation`, `RemoteUploadOperation`,
@@ -1019,7 +1020,11 @@ akcji kończy się anulowaniem, nie `IOException` (kolejność: najpierw żądan
 równoległy `DetailsHostTests` z własnym długim limitem (tag v1.17.0 nie przeszedł testów w `store.yml` na wolnym
 runnerze, więc Sklep dostaje 1.17.1). Notatki `docs/release-notes-1.17.1.md`.
 
-Wydanie 1.18.1 (przygotowane 2026-12-22): poprawki z przeglądu bezpieczeństwa — synchronizacja nie wychodzi poza folder
+Wydanie 1.18.2 (2026-12-22): FTPS przez własny GnuTLS 3.8.14 (`third_party/gnutls`, x64 i arm64) zamiast 3.8.0 z paczki
+FluentFTP.GnuTLS, która miała znane luki i tylko bibliotekę x64. Sprawdzone na VM (x64); na sprzęcie ARM64 nieuruchamiane.
+Notatki `docs/release-notes-1.18.2.md`.
+
+Wydanie 1.18.1 (2026-12-22): poprawki z przeglądu bezpieczeństwa — synchronizacja nie wychodzi poza folder
 (`OutsideFolderException`), FTPS sprawdza certyfikat serwera, a nie ostatni z listy (`LeafCertificateStream`), linia poleceń
 i F4 nie uruchamiają programów z otwartego folderu (`ProgramPath`), limit 1000 poziomów w archiwach, dwukropek w nazwie
 wpisu nie tworzy strumienia NTFS, znacznik pochodzenia z internetu po rozpakowaniu (`WebMark`), sumy kontrolne nie sięgają

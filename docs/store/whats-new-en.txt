@@ -1,1 +1,1 @@
-Security fixes: folder synchronization with a server, FTPS certificate checks, damaged or hostile archives, checksum files, and starting the editor or a command from an untrusted folder. Files unpacked from a downloaded archive now keep the Windows "from the internet" mark. We recommend updating.
+Security fixes: a new version of the FTPS library (also for ARM64), FTPS certificate checks, folder synchronization with a server, damaged or hostile archives, checksum files, and starting the editor or a command from an untrusted folder. We recommend updating.

@@ -361,6 +361,7 @@ Continuous integration (`.github/workflows/build.yml`) builds the solution and r
 | `src/PlainCommander.App` | WinUI 3 views, shell icons and context menus, dialogs, Windows integration (CsWin32), packaging | Windows |
 | `tests/PlainCommander.Core.Tests` | Unit tests of the core | everywhere |
 | `tests/PlainCommander.Presentation.Tests` | View-model tests on temporary directories | everywhere |
+| `third_party/gnutls` | `libgnutls-30.dll` for FTPS (x64, arm64), the script that builds it from source, licenses | |
 | `third_party/7-Zip` | Unmodified `7z.dll` (x64, arm64) with its license | |
 
 Notes for the curious:
