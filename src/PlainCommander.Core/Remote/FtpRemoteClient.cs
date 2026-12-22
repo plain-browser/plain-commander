@@ -51,7 +51,7 @@ internal sealed class FtpRemoteClient : IRemoteClient
         {
             // GnuTLS resumes the TLS session on data connections, which vsftpd and others require by default
             // (SslStream cannot: "522 SSL connection failed: session reuse required").
-            config.CustomStream = typeof(FluentFTP.GnuTLS.GnuTlsStream);
+            config.CustomStream = typeof(LeafCertificateStream);
             // no ALPN: vsftpd 3.0.5 rejects the handshake when it sees one ("ALPN rejection")
             config.CustomStreamConfig = new FluentFTP.GnuTLS.GnuConfig { SetALPNControlConnection = string.Empty, SetALPNDataConnection = string.Empty };
         }

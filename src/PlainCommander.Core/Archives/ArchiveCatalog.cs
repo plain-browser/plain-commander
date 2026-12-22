@@ -191,15 +191,38 @@ public sealed class ArchiveCatalog
         return _nodes.Values.Where(n => !n.IsDirectory && (prefix.Length == 0 || n.Inner.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)));
     }
 
+    /// <summary>
+    /// Folders one inside another. A Windows path cannot come near it; a crafted archive can (a 32 KB zip with 8000
+    /// levels), and every level costs a node with its whole path.
+    /// </summary>
+    internal const int MaxDepth = 1000;
+
     private void Add(ArchiveNode node)
     {
-        // Parents first, so a file deep in the tree creates the folders the archive never listed.
-        var parent = ArchivePath.ParentOf(node.Inner);
-        if (parent.Length > 0 && !_nodes.ContainsKey(parent))
+        if (node.Inner.AsSpan().Count('/') >= MaxDepth)
         {
-            Add(new ArchiveNode(parent, true, 0, node.Modified));
+            throw new NotAnArchiveException(ArchiveFile, new InvalidDataException($"Folders nested deeper than {MaxDepth} levels."));
         }
 
+        // Parents first, so a file deep in the tree creates the folders the archive never listed.
+        var missing = new Stack<string>();
+        for (var parent = ArchivePath.ParentOf(node.Inner); parent.Length > 0 && !_nodes.ContainsKey(parent); parent = ArchivePath.ParentOf(parent))
+        {
+            missing.Push(parent);
+        }
+
+        while (missing.TryPop(out var folder))
+        {
+            AddOne(new ArchiveNode(folder, true, 0, node.Modified));
+        }
+
+        AddOne(node);
+    }
+
+    /// <summary>One node whose parent folder is already there.</summary>
+    private void AddOne(ArchiveNode node)
+    {
+        var parent = ArchivePath.ParentOf(node.Inner);
         if (_nodes.TryGetValue(node.Inner, out var existing))
         {
             if (existing.IsDirectory && node.IsDirectory)
