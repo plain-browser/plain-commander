@@ -333,6 +333,7 @@ public static class PceFile
     public static void Decrypt(string file, string password, string target, Action<long>? progress, CancellationToken token)
     {
         var counter = new Counter(progress);
+        var zone = WebMark.Of(file);
         if (IsContainer(file))
         {
             using var container = PceContainer.Open(file, password);
@@ -341,12 +342,12 @@ public static class PceFile
             {
                 // Entries of one top-level folder land in the target without that folder's name, as its content.
                 var strip = Root(container) is { } root ? root.Length + 1 : 0;
-                IntoFolder(target, temp => Extract(container, strip, temp, counter, token));
+                IntoFolder(target, zone, temp => Extract(container, strip, temp, counter, token));
             }
             else
             {
                 using var entry = container.OpenRead(container.Entries[0]);
-                WriteFile(entry, target, metadata, counter, token);
+                WriteFile(entry, target, metadata, zone, counter, token);
             }
 
             return;
@@ -355,21 +356,22 @@ public static class PceFile
         using var content = Open(file, password);
         if (content.Header.IsFolder)
         {
-            IntoFolder(target, temp => ReadTar(content.Content, temp, counter, token));
+            IntoFolder(target, zone, temp => ReadTar(content.Content, temp, counter, token));
         }
         else
         {
-            WriteFile(content.Content, target, content.Metadata, counter, token);
+            WriteFile(content.Content, target, content.Metadata, zone, counter, token);
         }
     }
 
-    private static void WriteFile(Stream content, string target, PceMetadata metadata, Counter counter, CancellationToken token)
+    private static void WriteFile(Stream content, string target, PceMetadata metadata, int? zone, Counter counter, CancellationToken token)
     {
         using (var output = new FileStream(target, FileMode.Create, FileAccess.Write, FileShare.None, BufferSize, FileOptions.SequentialScan))
         {
             Pump(content, output, counter, token);
         }
 
+        WebMark.Put(target, zone);
         File.SetLastWriteTimeUtc(target, metadata.ModifiedUtc);
         var attributes = metadata.Attributes & (FileAttributes.ReadOnly | FileAttributes.Hidden | FileAttributes.Archive);
         if (attributes != 0 && OperatingSystem.IsWindows())
@@ -379,7 +381,7 @@ public static class PceFile
     }
 
     /// <summary>A folder's content is written to a new folder next to <paramref name="target"/> and moved in when all of it is there.</summary>
-    private static void IntoFolder(string target, Action<string> fill)
+    private static void IntoFolder(string target, int? zone, Action<string> fill)
     {
         if (File.Exists(target))
         {
@@ -396,6 +398,7 @@ public static class PceFile
         try
         {
             fill(temp);
+            WebMark.PutBelow(temp, zone);
             if (Directory.Exists(target))
             {
                 MergeInto(temp, target);
@@ -468,6 +471,7 @@ public static class PceFile
         try
         {
             CopyFirstLayout(file, password, () => PceContainer.Create(temp = TempNames.ReserveFile(file), password), progress, token);
+            WebMark.Put(temp!, WebMark.Of(file));
             File.Move(temp!, file, overwrite: true);
             return true;
         }
@@ -864,6 +868,11 @@ public static class PceFile
         if (relative.Contains('\0', StringComparison.Ordinal))
         {
             throw new PceFormatException($"Entry \"{key.Replace('\0', '?')}\" is not a valid name."); // GetFullPath throws ArgumentException on it
+        }
+
+        if (OperatingSystem.IsWindows() && relative.Contains(':', StringComparison.Ordinal))
+        {
+            throw new PceFormatException($"Entry \"{key}\" is not a valid name."); // "a.txt:b" would be a hidden stream of a.txt
         }
 
         var destination = Path.GetFullPath(Path.Combine(root, relative));

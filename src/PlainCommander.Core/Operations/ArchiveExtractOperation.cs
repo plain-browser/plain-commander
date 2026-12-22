@@ -171,6 +171,7 @@ public sealed class ArchiveExtractOperation : IOperation, Undo.IUndoable
 
         // One pass in archive order: a solid archive is decompressed once, whatever was chosen.
         using var reader = opened!;
+        var zone = WebMark.Of(archiveFile);
         var met = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var more = false;
 
@@ -185,7 +186,7 @@ public sealed class ArchiveExtractOperation : IOperation, Undo.IUndoable
             }
 
             met.Add(reader.Key);
-            await ExtractOneAsync(context, runner, tracker, plan, reader.OpenEntryStream).ConfigureAwait(false);
+            await ExtractOneAsync(context, runner, tracker, plan, reader.OpenEntryStream, zone).ConfigureAwait(false);
         }
 
         // An entry the listing showed but the reader never gave (names read differently) is an error, not a success.
@@ -195,7 +196,7 @@ public sealed class ArchiveExtractOperation : IOperation, Undo.IUndoable
         }
     }
 
-    private async Task ExtractOneAsync(OperationContext context, StepRunner runner, ProgressTracker tracker, Plan plan, Func<Stream> open)
+    private async Task ExtractOneAsync(OperationContext context, StepRunner runner, ProgressTracker tracker, Plan plan, Func<Stream> open, int? zone)
     {
         var skipped = false;
         tracker.StartItem(plan.Source, plan.Node.Size);
@@ -240,6 +241,7 @@ public sealed class ArchiveExtractOperation : IOperation, Undo.IUndoable
                 ArrayPool<byte>.Shared.Return(buffer);
             }
 
+            WebMark.Put(destination, zone);
             if (replaces)
             {
                 Journal.Overwritten(destination);
@@ -337,9 +339,13 @@ public sealed class ArchiveExtractOperation : IOperation, Undo.IUndoable
         {
             if (!reader.IsDirectory && string.Equals(reader.Key, location.Inner, StringComparison.OrdinalIgnoreCase))
             {
-                using var input = reader.OpenEntryStream();
-                using var output = File.Create(ExactPath.Native(destination));
-                input.CopyTo(output);
+                using (var input = reader.OpenEntryStream())
+                using (var output = File.Create(ExactPath.Native(destination)))
+                {
+                    input.CopyTo(output);
+                }
+
+                WebMark.Put(destination, WebMark.Of(location.ArchiveFile));
                 return destination;
             }
         }

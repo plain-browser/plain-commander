@@ -213,7 +213,13 @@ public sealed class ChecksumVerifyOperation : IOperation
         IReadOnlyList<(string Hash, string Name)> entries = [];
         await runner.RunAsync(path, async () => entries = ChecksumFormat.Parse(await File.ReadAllTextAsync(path, runner.Token).ConfigureAwait(false))).ConfigureAwait(false);
 
-        var targets = entries.Select(e => (e.Hash, e.Name, Full: Path.GetFullPath(Path.Combine(folder, e.Name.Replace('/', Path.DirectorySeparatorChar))))).ToList();
+        var targets = new List<(string Hash, string Name, string Full)>();
+        foreach (var (hash, name) in entries)
+        {
+            // Decided from the text alone: even asking whether such a file exists would already log in to the other computer.
+            await runner.Run(name, () => targets.Add((hash, name, Locate(folder, name) ?? throw new OutsideFolderException(name)))).ConfigureAwait(false);
+        }
+
         var tracker = new ProgressTracker(context.Progress, targets.Sum(t => File.Exists(t.Full) ? new FileInfo(t.Full).Length : 0), targets.Count);
         tracker.Report(force: true);
         List<string> matched = [], mismatched = [], missing = [];
@@ -252,5 +258,30 @@ public sealed class ChecksumVerifyOperation : IOperation
         }
 
         tracker.Report(force: true);
+    }
+
+    /// <summary>
+    /// The file a line names, or null when it is on another computer or is a device: a checksum file is data from
+    /// anywhere, and opening "\\server\x" sends that server the user's login proof. Local paths stay allowed (Create writes
+    /// them for files on another drive), and so does the share the checksum file itself is on.
+    /// </summary>
+    internal static string? Locate(string folder, string name)
+    {
+        if (name.Contains('\0', StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        var full = Path.GetFullPath(Path.Combine(folder, name.Replace('/', Path.DirectorySeparatorChar)));
+        if (!OperatingSystem.IsWindows())
+        {
+            return full;
+        }
+
+        var plain = ExactPath.Display(full);
+        var onDrive = plain.Length >= 3 && char.IsAsciiLetter(plain[0]) && plain[1] == ':' && plain[2] == '\\';
+        return onDrive || string.Equals(Path.GetPathRoot(plain), Path.GetPathRoot(ExactPath.Display(folder)), StringComparison.OrdinalIgnoreCase)
+            ? full
+            : null;
     }
 }

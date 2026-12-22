@@ -68,6 +68,9 @@ public static class UserMessages
             ArchiveEntryOutsideException e => Polish
                 ? $"Wpis „{e.Entry}” wskazuje poza folder docelowy, więc nie został rozpakowany."
                 : $"The entry \"{e.Entry}\" points outside the target folder, so it was not extracted.",
+            OutsideFolderException e => Polish
+                ? $"Nazwa „{e.Name}” prowadzi poza folder, więc program tego elementu nie otworzy ani nie zapisze."
+                : $"The name \"{e.Name}\" leads outside the folder, so this item will not be opened or written.",
             Core.Archives.NotAnArchiveException => Polish
                 ? "To nie jest archiwum w żadnym znanym formacie."
                 : "This is not an archive in any known format.",

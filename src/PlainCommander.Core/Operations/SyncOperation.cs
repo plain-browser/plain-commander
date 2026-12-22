@@ -47,13 +47,33 @@ public sealed class SyncOperation : IOperation
     {
         ArgumentNullException.ThrowIfNull(context);
         // Comparison results always use "\"; turn it into this system's separator before touching paths.
-        var groups = _items
-            .Where(i => i.Action != SyncAction.None)
+        var chosen = _items.Where(i => i.Action != SyncAction.None).ToList();
+        int done = 0, skipped = 0;
+        var errors = new List<string>();
+        var outside = chosen.Where(LeadsOutside).ToList();
+        if (outside.Count > 0)
+        {
+            var runner = new StepRunner(context);
+            var refused = await StepRunner.GuardAsync(runner, async () =>
+            {
+                foreach (var item in outside)
+                {
+                    await runner.Run(item.Relative, () => throw new OutsideFolderException(item.Relative)).ConfigureAwait(false);
+                }
+            }).ConfigureAwait(false);
+            skipped += refused.Skipped;
+            errors.AddRange(refused.Errors);
+            if (refused.Outcome is OperationOutcome.Cancelled or OperationOutcome.Aborted)
+            {
+                return new OperationResult(refused.Outcome, done, skipped, errors);
+            }
+        }
+
+        var groups = chosen
+            .Except(outside)
             .GroupBy(i => (i.Action, Folder: FolderOf(i.Relative)))
             .ToList();
 
-        int done = 0, skipped = 0;
-        var errors = new List<string>();
         foreach (var group in groups)
         {
             var (from, to) = group.Key.Action == SyncAction.CopyToRight ? (_left, _right) : (_right, _left);
@@ -64,12 +84,16 @@ public sealed class SyncOperation : IOperation
             {
                 copy = new RemoteUploadOperation(_remote!, sources, targetFolder, presetConflict: ConflictChoice.OverwriteAll);
             }
+            else if (RemotePath.IsRemote(from))
+            {
+                // The download makes the folder itself; the server's names were checked above and are joined the safe way.
+                var folder = ContainedPath.Join(to, group.Key.Folder, allowRoot: true)!;
+                copy = new RemoteDownloadOperation(_remote!, sources, new TransferTarget(folder, null), presetConflict: ConflictChoice.OverwriteAll);
+            }
             else
             {
                 Directory.CreateDirectory(targetFolder);
-                copy = RemotePath.IsRemote(from)
-                    ? new RemoteDownloadOperation(_remote!, sources, new TransferTarget(targetFolder, null), presetConflict: ConflictChoice.OverwriteAll)
-                    : new TransferOperation(TransferKind.Copy, sources, new TransferTarget(targetFolder, null), _parallelism, ConflictChoice.OverwriteAll);
+                copy = new TransferOperation(TransferKind.Copy, sources, new TransferTarget(targetFolder, null), _parallelism, ConflictChoice.OverwriteAll);
             }
 
             var result = await copy.RunAsync(context).ConfigureAwait(false);
@@ -83,6 +107,22 @@ public sealed class SyncOperation : IOperation
         }
 
         return new OperationResult(skipped > 0 ? OperationOutcome.CompletedWithSkips : OperationOutcome.Completed, done, skipped, errors);
+    }
+
+    /// <summary>
+    /// Whether an item compared with a server would be read or written outside the local folder. The server chooses the
+    /// names it lists: "..\..\x" is one odd name there, but a path up and out here.
+    /// </summary>
+    private bool LeadsOutside(SyncItem item)
+    {
+        if (!RemotePath.IsRemote(_left) && !RemotePath.IsRemote(_right))
+        {
+            return false;
+        }
+
+        var local = RemotePath.IsRemote(_left) ? _right : _left;
+        var name = item.Relative[(item.Relative.LastIndexOf('\\') + 1)..];
+        return !RemotePath.IsSingleName(name) || ContainedPath.Join(local, FolderOf(item.Relative), allowRoot: true) is null;
     }
 
     /// <summary>The folder part of a relative path ("a\\b\\c.txt" → "a\\b"), with "\\" as the comparison writes it.</summary>

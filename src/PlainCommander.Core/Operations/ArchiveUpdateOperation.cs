@@ -290,6 +290,7 @@ public sealed class ArchiveUpdateOperation : IOperation
                 }
             }
 
+            WebMark.Put(temp, WebMark.Of(_archive)); // a changed archive still came from where it came
             File.Move(temp, _archive, overwrite: true);
             ArchiveCatalog.Forget(ExactPath.Display(_archive));
         }
@@ -426,6 +427,7 @@ public sealed class ArchiveUpdateOperation : IOperation
                 SevenZipWriter.Update(archive, temp, kept, added, new SevenZipProgress(tracker, runner));
             }
 
+            WebMark.Put(temp, WebMark.Of(_archive)); // a changed archive still came from where it came
             File.Move(temp, _archive, overwrite: true);
             ArchiveCatalog.Forget(ExactPath.Display(_archive));
         }
