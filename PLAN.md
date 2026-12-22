@@ -1019,6 +1019,12 @@ akcji kończy się anulowaniem, nie `IOException` (kolejność: najpierw żądan
 równoległy `DetailsHostTests` z własnym długim limitem (tag v1.17.0 nie przeszedł testów w `store.yml` na wolnym
 runnerze, więc Sklep dostaje 1.17.1). Notatki `docs/release-notes-1.17.1.md`.
 
+Wydanie 1.18.1 (przygotowane 2026-12-22): poprawki z przeglądu bezpieczeństwa — synchronizacja nie wychodzi poza folder
+(`OutsideFolderException`), FTPS sprawdza certyfikat serwera, a nie ostatni z listy (`LeafCertificateStream`), linia poleceń
+i F4 nie uruchamiają programów z otwartego folderu (`ProgramPath`), limit 1000 poziomów w archiwach, dwukropek w nazwie
+wpisu nie tworzy strumienia NTFS, znacznik pochodzenia z internetu po rozpakowaniu (`WebMark`), sumy kontrolne nie sięgają
+do innych komputerów. Notatki `docs/release-notes-1.18.1.md`.
+
 Wydanie 1.18.0 (2026-12-19): polecenia aplikacji pakietowych w menu prawego przycisku („Edytuj w Notatniku”, „Otwórz w
 Terminalu”, Paint, Zdjęcia, Clipchamp: `IExplorerCommand` z manifestów, `PackagedMenu` w App i `PackagedMenuCatalog`
 w Core z 19 testami), budowane w pomocniku menu z limitem 3 s na wszystkie aplikacje; sprawdzone na VM w Debug i w

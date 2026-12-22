@@ -1,1 +1,1 @@
-The right-click menu now includes the commands of installed apps, such as "Edit in Notepad", "Open in Terminal" and "Edit with Paint", which Windows' classic menu does not list.
+Security fixes: folder synchronization with a server, FTPS certificate checks, damaged or hostile archives, checksum files, and starting the editor or a command from an untrusted folder. Files unpacked from a downloaded archive now keep the Windows "from the internet" mark. We recommend updating.
