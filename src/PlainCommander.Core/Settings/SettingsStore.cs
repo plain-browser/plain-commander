@@ -18,7 +18,36 @@ public sealed class SettingsStore
     public static string DefaultPath => System.IO.Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PlainCommander", "settings.json");
 
+    /// <summary>
+    /// Settings of the GitHub package up to 1.18, which had another publisher (CN=PlainCommander). To Windows that is
+    /// another app with its own data folder, and uninstalling it deletes the folder.
+    /// </summary>
+    public static string FormerPackagePath => System.IO.Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "Packages", "PlainCommander.App_qe5xrehbp2hw8", "LocalCache", "Local", "PlainCommander", "settings.json");
+
     public string FilePath { get; }
+
+    /// <summary>On the first start (no settings yet) takes over a copy of the settings at <paramref name="formerPath"/>.</summary>
+    public bool TakeOver(string formerPath)
+    {
+        try
+        {
+            if (File.Exists(FilePath) || !File.Exists(formerPath))
+            {
+                return false;
+            }
+
+            Directory.CreateDirectory(System.IO.Path.GetDirectoryName(FilePath)!);
+            File.Copy(formerPath, FilePath, overwrite: false);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Warning(ex, "Settings of the former package not taken over");
+            return false; // the defaults are used
+        }
+    }
 
     public AppSettings Load()
     {

@@ -1020,6 +1020,10 @@ akcji kończy się anulowaniem, nie `IOException` (kolejność: najpierw żądan
 równoległy `DetailsHostTests` z własnym długim limitem (tag v1.17.0 nie przeszedł testów w `store.yml` na wolnym
 runnerze, więc Sklep dostaje 1.17.1). Notatki `docs/release-notes-1.17.1.md`.
 
+Podpis pakietu z GitHuba (przygotowany 2026-12-22, czeka na konfigurację w Azure): tag → `release.yml` → testy, x64 i ARM64,
+podpis DRAFTWAY sp. z o.o. (Azure Artifact Signing), wydanie. Nowy wydawca = nowa tożsamość pakietu, więc pierwsze
+uruchomienie przejmuje ustawienia starego. Opis i konfiguracja: `docs/podpis-github.md`.
+
 Wydanie 1.18.2 (2026-12-22): FTPS przez własny GnuTLS 3.8.14 (`third_party/gnutls`, x64 i arm64) zamiast 3.8.0 z paczki
 FluentFTP.GnuTLS, która miała znane luki i tylko bibliotekę x64. Sprawdzone na VM (x64); na sprzęcie ARM64 nieuruchamiane.
 Notatki `docs/release-notes-1.18.2.md`.

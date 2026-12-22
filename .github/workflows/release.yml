@@ -1,0 +1,125 @@
+# A version tag (v1.2.3) becomes a GitHub release without any manual step: tests, packages (x64, ARM64), signature
+# (Azure Artifact Signing), release with the notes from docs/release-notes-<version>.md. The Store has store.yml.
+# Started by hand from the Actions tab it does everything except the release; the signed packages are in the run.
+# Setup in Azure and GitHub: docs/podpis-github.md.
+name: release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ github.ref }}
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          global-json-file: global.json
+      - run: dotnet test --project tests/PlainCommander.Core.Tests -c Release -p:Platform=x64
+      - run: dotnet test --project tests/PlainCommander.Presentation.Tests -c Release -p:Platform=x64
+  package:
+    runs-on: windows-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          global-json-file: global.json
+      - name: Version
+        id: version
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = ([xml](Get-Content src/PlainCommander.App/Package.appxmanifest -Raw)).Package.Identity.Version -replace '\.0$', ''
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Unexpected package version: $version" }
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            if ($env:GITHUB_REF_NAME -ne "v$version") { throw "Tag $env:GITHUB_REF_NAME does not match the package version $version" }
+            if (-not (Test-Path "docs/release-notes-$version.md")) { throw "docs/release-notes-$version.md is missing" }
+          }
+          # Only a commit of main is signed (a tag may point anywhere).
+          $state = gh api "repos/$env:GITHUB_REPOSITORY/compare/main...$env:GITHUB_SHA" --jq .status
+          if ($LASTEXITCODE -ne 0 -or $state -notin 'identical', 'behind') { throw "Commit $env:GITHUB_SHA is not on main (compare: $state)" }
+          "version=$version" >> $env:GITHUB_OUTPUT
+      - name: Packages
+        shell: pwsh
+        run: ./build/msix-github.ps1
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: unsigned
+          path: build/out/github/packages/*.msix
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+  sign:
+    # Runs no code of the repository: it is the only job that can use the certificate.
+    needs: [test, package]
+    runs-on: windows-latest
+    environment: release
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: unsigned
+          path: packages
+      - uses: azure/login@514eba5804f0f7e4d1ff10eb33856fe14bc5f3f2 # v2.3.2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
+        with:
+          endpoint: ${{ vars.SIGNING_ENDPOINT }}
+          signing-account-name: draftway-signing
+          certificate-profile-name: draftway-public
+          files-folder: ${{ github.workspace }}\packages
+          files-folder-filter: msix
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+      - name: Verify the signatures
+        shell: pwsh
+        run: |
+          $files = @(Get-ChildItem packages -Filter *.msix)
+          if ($files.Count -ne 2) { throw "Expected 2 packages, found $($files.Count)" }
+          foreach ($file in $files) {
+            $s = Get-AuthenticodeSignature $file.FullName
+            "$($file.Name): $($s.Status), $($s.SignerCertificate.Subject)"
+            # The certificate lives for days; without the time stamp the package could not be installed later.
+            if ($s.Status -ne 'Valid' -or -not $s.TimeStamperCertificate) { throw "$($file.Name): no valid, time-stamped signature: $($s.StatusMessage)" }
+          }
+          $files | Get-FileHash | ForEach-Object { "$($_.Hash.ToLowerInvariant())  $(Split-Path $_.Path -Leaf)" } | Set-Content packages/SHA256SUMS.txt
+          Get-Content packages/SHA256SUMS.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: signed
+          path: packages/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+  publish:
+    if: github.event_name == 'push'
+    needs: [package, sign]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: signed
+          path: packages
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.package.outputs.version }}
+        run: |
+          (cd packages && sha256sum --check SHA256SUMS.txt)
+          gh release create "v$VERSION" packages/*.msix packages/SHA256SUMS.txt --verify-tag --latest \
+            --title "Plain Commander $VERSION" --notes-file "docs/release-notes-$VERSION.md"

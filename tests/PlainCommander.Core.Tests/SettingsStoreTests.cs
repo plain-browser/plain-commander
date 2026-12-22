@@ -47,6 +47,33 @@ public sealed class SettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public void The_first_start_takes_over_the_settings_of_the_former_package()
+    {
+        var former = Path.Combine(_dir, "former.json");
+        new SettingsStore(former).Save(new AppSettings { ShowHidden = true });
+        var store = new SettingsStore(FilePath);
+
+        store.TakeOver(former).Should().BeTrue();
+
+        store.Load().ShowHidden.Should().BeTrue();
+        File.Exists(former).Should().BeTrue("the former package may still be in use");
+    }
+
+    [Fact]
+    public void Existing_settings_are_never_replaced_by_the_former_ones()
+    {
+        var former = Path.Combine(_dir, "former.json");
+        new SettingsStore(former).Save(new AppSettings { ShowHidden = true });
+        var store = new SettingsStore(FilePath);
+        store.Save(new AppSettings { ShowHidden = false });
+
+        store.TakeOver(former).Should().BeFalse();
+        store.TakeOver(Path.Combine(_dir, "missing.json")).Should().BeFalse();
+
+        store.Load().ShowHidden.Should().BeFalse();
+    }
+
+    [Fact]
     public void Corrupt_file_gives_defaults_and_is_kept_aside()
     {
         Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);

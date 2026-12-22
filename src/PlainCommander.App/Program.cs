@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using PlainCommander.App.Services;
+using PlainCommander.Core.Settings;
 
 namespace PlainCommander.App;
 
@@ -34,6 +35,8 @@ public static partial class Program
             return DetailsHostMain.Run(); // file properties, in a process of their own
         }
 
+        // Before App exists: it reads the settings already while its static members are set up.
+        new SettingsStore(SettingsStore.DefaultPath).TakeOver(SettingsStore.FormerPackagePath);
         XamlCheckProcessRequirements();
         WinRT.ComWrappersSupport.InitializeComWrappers();
         Application.Start(p =>
