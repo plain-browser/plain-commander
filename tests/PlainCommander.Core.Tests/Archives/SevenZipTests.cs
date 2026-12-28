@@ -83,7 +83,7 @@ public sealed class SevenZipTests : IDisposable
         RequireSevenZip();
         var archive = await PackAsync("secret.7z", password: "tajne");
         ArchivePasswords.Forget(archive);
-        var prompt = new ScriptedPassword("zle", "tajne");
+        var prompt = new ScriptedPassword(_s.Root, "zle", "tajne");
         ArchivePasswords.Prompt = prompt;
 
         // Opening runs on a worker thread, as the panels do; the prompt blocks it until answered.
@@ -102,7 +102,7 @@ public sealed class SevenZipTests : IDisposable
         RequireSevenZip();
         var archive = await PackAsync("closed.7z", password: "x");
         ArchivePasswords.Forget(archive);
-        ArchivePasswords.Prompt = new ScriptedPassword();
+        ArchivePasswords.Prompt = new ScriptedPassword(_s.Root);
 
         var act = () => Task.Run(() => ArchiveCatalog.Open(archive));
 
@@ -121,7 +121,7 @@ public sealed class SevenZipTests : IDisposable
         result.Outcome.Should().Be(OperationOutcome.Completed);
         ArchivePasswords.Forget(archive);
         ArchiveCatalog.Forget(archive);
-        ArchivePasswords.Prompt = new ScriptedPassword();
+        ArchivePasswords.Prompt = new ScriptedPassword(_s.Root);
         var act = () => Task.Run(() => ArchiveCatalog.Open(archive));
         await act.Should().ThrowAsync<ArchivePasswordException>("the names are still hidden");
 
@@ -136,7 +136,7 @@ public sealed class SevenZipTests : IDisposable
         RequireSevenZip();
         var archive = await PackAsync("secret.zip", password: "haslo");
         ArchivePasswords.Forget(archive);
-        var prompt = new ScriptedPassword("zle", "haslo");
+        var prompt = new ScriptedPassword(_s.Root, "zle", "haslo");
         ArchivePasswords.Prompt = prompt;
 
         var catalog = await Task.Run(() => ArchiveCatalog.Open(archive));
@@ -166,7 +166,7 @@ public sealed class SevenZipTests : IDisposable
         var archive = await PackAsync("box.zip", password: "pw");
         ArchivePasswords.Forget(archive);
         ArchiveCatalog.Forget(archive);
-        var prompt = new ScriptedPassword("wrong", "pw");
+        var prompt = new ScriptedPassword(_s.Root, "wrong", "pw");
         ArchivePasswords.Prompt = prompt;
         var added = _s.File("added.txt", "added");
 
@@ -392,7 +392,11 @@ public sealed class SevenZipTests : IDisposable
         (await blocked.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken)).Should().BeTrue("the producer is told to stop");
     }
 
-    private sealed class ScriptedPassword(params string[] answers) : IArchivePasswordPrompt
+    /// <summary>
+    /// Answers only for archives under <paramref name="root"/>. The prompt is shared by the whole process, and tests of
+    /// other classes running at the same time also open encrypted archives: they used to take the answers meant for these.
+    /// </summary>
+    private sealed class ScriptedPassword(string root, params string[] answers) : IArchivePasswordPrompt
     {
         private readonly Queue<string> _answers = new(answers);
 
@@ -400,6 +404,11 @@ public sealed class SevenZipTests : IDisposable
 
         public Task<string?> AskArchivePasswordAsync(string archiveFile, bool wrong, CancellationToken cancellationToken)
         {
+            if (!archiveFile.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+            {
+                return Task.FromResult<string?>(null);
+            }
+
             Asked.Add(wrong);
             return Task.FromResult(_answers.Count > 0 ? _answers.Dequeue() : null);
         }
