@@ -1,1 +1,1 @@
-Security fixes: a new version of the FTPS library (also for ARM64), FTPS certificate checks, folder synchronization with a server, damaged or hostile archives, checksum files, and starting the editor or a command from an untrusted folder. We recommend updating.
+Faster copying, permanent deleting and FTP upload of many small files, faster text search and a faster start. Fixed: comparing by content skipped files with the same size and date, and a panel did not refresh while something kept writing to its folder.

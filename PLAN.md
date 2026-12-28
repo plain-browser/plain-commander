@@ -1024,6 +1024,12 @@ Podpis pakietu z GitHuba (przygotowany 2026-12-22, czeka na konfigurację w Azur
 podpis DRAFTWAY sp. z o.o. (Azure Artifact Signing), wydanie. Nowy wydawca = nowa tożsamość pakietu, więc pierwsze
 uruchomienie przejmuje ustawienia starego. Opis i konfiguracja: `docs/podpis-github.md`.
 
+Wydanie 1.18.3 (2026-12-28): wydajność — małe pliki rozkładane po folderach przy kopiowaniu i usuwaniu (`FolderSpread`),
+równoległe usuwanie i szukanie tekstu (`copyParallelism`), własna pętla wysyłania FTP bez ok. 100 ms czekania na plik,
+ReadyToRun w Release; poprawki: porównanie zawartości czyta też pliki o tym samym rozmiarze i dacie, panel odświeża się
+najpóźniej po 2 s ciągłych zmian. Podpisane certyfikatem deweloperskim (Azure jeszcze nieskonfigurowany).
+Notatki `docs/release-notes-1.18.3.md`.
+
 Wydanie 1.18.2 (2026-12-22): FTPS przez własny GnuTLS 3.8.14 (`third_party/gnutls`, x64 i arm64) zamiast 3.8.0 z paczki
 FluentFTP.GnuTLS, która miała znane luki i tylko bibliotekę x64. Sprawdzone na VM (x64); na sprzęcie ARM64 nieuruchamiane.
 Notatki `docs/release-notes-1.18.2.md`.
