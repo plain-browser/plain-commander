@@ -177,28 +177,20 @@ internal sealed class FtpRemoteClient : IRemoteClient
 
     public Task UploadAsync(Stream source, string path, bool append, CancellationToken cancellationToken) => CallAsync(async c =>
     {
-        if (append)
+        // Our own copy loop: the library's UploadStream waits 100 ms after every file, and its resume modes re-check
+        // sizes and move the source themselves.
+        var remote = append
+            ? await c.OpenAppend(path, FtpDataType.Binary, -1, cancellationToken).ConfigureAwait(false)
+            : await c.OpenWrite(path, FtpDataType.Binary, -1, cancellationToken).ConfigureAwait(false);
+        await using (remote.ConfigureAwait(false))
         {
-            // APPE with our own copy loop: the library's resume modes re-check sizes and move the source themselves
-            var remote = await c.OpenAppend(path, FtpDataType.Binary, -1, cancellationToken).ConfigureAwait(false);
-            await using (remote.ConfigureAwait(false))
-            {
-                await source.CopyToAsync(remote, 1 << 16, cancellationToken).ConfigureAwait(false);
-            }
-
-            var reply = await c.GetReply(cancellationToken).ConfigureAwait(false);
-            if (!reply.Success)
-            {
-                throw new RemoteException($"Upload of {path} failed: {reply.Message}");
-            }
-
-            return true;
+            await source.CopyToAsync(remote, 1 << 16, cancellationToken).ConfigureAwait(false);
         }
 
-        var status = await c.UploadStream(source, path, FtpRemoteExists.NoCheck, false, null, cancellationToken).ConfigureAwait(false);
-        if (status == FtpStatus.Failed)
+        var reply = await c.GetReply(cancellationToken).ConfigureAwait(false);
+        if (!reply.Success)
         {
-            throw new RemoteException($"Upload of {path} failed.");
+            throw new RemoteException($"Upload of {path} failed: {reply.Message}");
         }
 
         return true;

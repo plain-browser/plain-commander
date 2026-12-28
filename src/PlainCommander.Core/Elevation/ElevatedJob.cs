@@ -64,7 +64,7 @@ public sealed record ElevatedJob(
                 Parallelism,
                 PresetConflict,
                 skipIdentical: Resume),
-            ElevatedJobKind.Delete => new DeleteOperation(sources),
+            ElevatedJobKind.Delete => new DeleteOperation(sources, Parallelism),
             _ => throw new InvalidOperationException($"{Kind} is a command, not an operation."),
         };
     }

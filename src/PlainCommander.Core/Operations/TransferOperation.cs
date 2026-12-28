@@ -245,6 +245,10 @@ public sealed class TransferOperation : IOperation, IElevatable, Undo.IUndoable
             },
             runner.Token);
 
+        // Folders and big files first come here in order; small files wait until every folder exists, then go to the
+        // workers spread over the folders (FolderSpread: workers in one folder only wait for each other).
+        var small = new List<(PlannedItem Item, string Destination)>();
+        var big = new List<(PlannedItem Item, string Destination)>();
         foreach (var item in items)
         {
             // Plain text, not Path.GetRelativePath: that resolves against the current directory, where "aux" is a device.
@@ -254,7 +258,13 @@ public sealed class TransferOperation : IOperation, IElevatable, Undo.IUndoable
 
             if (!item.IsDirectory && _parallelism > 1 && (item.Size < SmallFileLimit || (_kind == TransferKind.Move && sameVolume)))
             {
-                await pool.AddAsync((item, destination)).ConfigureAwait(false);
+                small.Add((item, destination));
+                continue;
+            }
+
+            if (!item.IsDirectory)
+            {
+                big.Add((item, destination));
                 continue;
             }
 
@@ -264,7 +274,7 @@ public sealed class TransferOperation : IOperation, IElevatable, Undo.IUndoable
             {
                 ok = await MoveLinkAsync(runner, item, destination, sameVolume).ConfigureAwait(false);
             }
-            else if (item.IsDirectory)
+            else
             {
                 ok = await runner.Run(item.Source, () =>
                 {
@@ -290,12 +300,24 @@ public sealed class TransferOperation : IOperation, IElevatable, Undo.IUndoable
                     runner.AddDone();
                 }
             }
-            else
-            {
-                ok = await TransferFileAsync(context, runner, tracker, item, destination, sameVolume).ConfigureAwait(false);
-            }
 
             if (!ok)
+            {
+                MarkFailedSafe(item.Source);
+            }
+
+            tracker.FinishItem();
+        }
+
+        foreach (var work in FolderSpread.Order(small, static w => Path.GetDirectoryName(w.Destination) ?? string.Empty, _parallelism))
+        {
+            await pool.AddAsync(work).ConfigureAwait(false);
+        }
+
+        foreach (var (item, destination) in big)
+        {
+            tracker.StartItem(item.Source, item.Size);
+            if (!await TransferFileAsync(context, runner, tracker, item, destination, sameVolume).ConfigureAwait(false))
             {
                 MarkFailedSafe(item.Source);
             }

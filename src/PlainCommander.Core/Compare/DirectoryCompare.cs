@@ -241,7 +241,7 @@ public static class DirectoryCompare
         {
             if (sameTime)
             {
-                return null;
+                return !byContent || await SameContentAsync(leftSide, rightSide, relative, token).ConfigureAwait(false) ? null : Difference.Different;
             }
 
             // Same size, different time: without the content check the newer one is the "different" one.

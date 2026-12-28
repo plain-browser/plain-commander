@@ -8,15 +8,18 @@ namespace PlainCommander.Core.Operations;
 public sealed class DeleteOperation : IOperation, IElevatable
 {
     private readonly IReadOnlyList<string> _sources;
+    private readonly int _parallelism;
 
-    public DeleteOperation(IReadOnlyList<string> sources)
+    /// <param name="parallelism">Files deleted at once; 1 = one after another (spinning disks).</param>
+    public DeleteOperation(IReadOnlyList<string> sources, int parallelism = TransferOperation.DefaultParallelism)
     {
+        _parallelism = Math.Clamp(parallelism, 1, 64);
         _sources = sources ?? throw new ArgumentNullException(nameof(sources));
     }
 
     public OperationKind Kind => OperationKind.Delete;
 
-    public Elevation.ElevatedJob ElevatedJob => new(Elevation.ElevatedJobKind.Delete, _sources);
+    public Elevation.ElevatedJob ElevatedJob => new(Elevation.ElevatedJobKind.Delete, _sources, Parallelism: _parallelism);
 
     public Task<OperationResult> RunAsync(OperationContext context)
     {
@@ -43,54 +46,84 @@ public sealed class DeleteOperation : IOperation, IElevatable
         foreach (var (root, items) in plans)
         {
             var keep = new HashSet<string>(TreeScanner.PathComparer);
-            for (var i = items.Count - 1; i >= 0; i--)
+
+            void Keep(string source)
             {
-                var item = items[i];
-                tracker.StartItem(item.Source, 1);
-                if (keep.Contains(ExactPath.Display(item.Source)))
+                lock (keep)
                 {
-                    tracker.FinishItem();
-                    continue; // something inside could not be deleted; the folder stays without a second error
-                }
-
-                var ok = await runner.Run(item.Source, () =>
-                {
-                    if (item.ScanError is not null && !item.IsLink)
-                    {
-                        throw item.ScanError;
-                    }
-
-                    if (item.IsDirectory)
-                    {
-                        RemoveReadOnly(item.Source, directory: true);
-                        PathRules.RemoveDirectory(item.Source); // a link is removed, its target is not entered
-                    }
-                    else
-                    {
-                        RemoveReadOnly(item.Source, directory: false);
-                        File.Delete(item.Source);
-                    }
-                }).ConfigureAwait(false);
-
-                if (ok)
-                {
-                    runner.AddDone();
-                }
-                else
-                {
-                    for (var p = Path.GetDirectoryName(item.Source); p is not null && PathRules.IsInside(p, root); p = Path.GetDirectoryName(p))
+                    for (var p = Path.GetDirectoryName(source); p is not null && PathRules.IsInside(p, root); p = Path.GetDirectoryName(p))
                     {
                         keep.Add(ExactPath.Display(p)); // children may carry \\?\ where their folder does not
                     }
                 }
+            }
 
-                tracker.AddBytes(1);
-                tracker.FinishItem();
+            // Files first, by a few workers, each in another folder; then the emptied folders, deepest first.
+            await using (var pool = new WorkerPool<PlannedItem>(
+                _parallelism,
+                async item =>
+                {
+                    if (await DeleteOneAsync(runner, item).ConfigureAwait(false))
+                    {
+                        runner.AddDone();
+                    }
+                    else
+                    {
+                        Keep(item.Source);
+                    }
+
+                    tracker.CompleteSmallItem(item.Source, 1);
+                },
+                runner.Token))
+            {
+                foreach (var item in FolderSpread.Order(items.Where(static i => !i.IsDirectory), static i => Path.GetDirectoryName(i.Source) ?? string.Empty, _parallelism))
+                {
+                    await pool.AddAsync(item).ConfigureAwait(false);
+                }
+
+                await pool.CompleteAsync().ConfigureAwait(false);
+            }
+
+            foreach (var item in Enumerable.Reverse(items).Where(static i => i.IsDirectory))
+            {
+                // something inside could not be deleted: the folder stays without a second error
+                if (!keep.Contains(ExactPath.Display(item.Source)))
+                {
+                    if (await DeleteOneAsync(runner, item).ConfigureAwait(false))
+                    {
+                        runner.AddDone();
+                    }
+                    else
+                    {
+                        Keep(item.Source);
+                    }
+                }
+
+                tracker.CompleteSmallItem(item.Source, 1);
             }
         }
 
         tracker.Report(force: true);
     }
+
+    private static Task<bool> DeleteOneAsync(StepRunner runner, PlannedItem item) => runner.Run(item.Source, () =>
+    {
+        if (item.ScanError is not null && !item.IsLink)
+        {
+            throw item.ScanError;
+        }
+
+        if (item.IsDirectory)
+        {
+            RemoveReadOnly(item.Source, directory: true);
+            PathRules.RemoveDirectory(item.Source); // a link is removed, its target is not entered
+        }
+        else
+        {
+            RemoveReadOnly(item.Source, directory: false);
+            File.Delete(item.Source);
+        }
+    });
 
     private static void RemoveReadOnly(string path, bool directory)
     {

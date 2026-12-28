@@ -408,7 +408,7 @@ the Windows Credential Manager when you ask for that explicitly.
 
 - **Settings:** `%LOCALAPPDATA%\PlainCommander\settings.json` (for the installed package: under
   `%LOCALAPPDATA%\Packages\PlainCommander.App_*\LocalCache\Local\PlainCommander\`). `copyParallelism` (default 8)
-  sets how many small files are copied at once; on a spinning disk set 1.
+  sets how many small files are copied, deleted or searched for text at once; on a spinning disk set 1.
 - **Logs:** `%LOCALAPPDATA%\PlainCommander\logs`; set `PLAINCOMMANDER_TRACE=1` for a detailed log including key
   presses.
 - **Privacy:** no telemetry, no analytics, no automatic update checks. The program connects only to servers and shares

@@ -17,7 +17,7 @@ public sealed partial class SearchWindow : Window
     public SearchWindow(MainViewModel main, string root)
     {
         _main = main;
-        ViewModel = new SearchViewModel(root, Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetService<IIconProvider>(App.Current.Services));
+        ViewModel = new SearchViewModel(root, Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetService<IIconProvider>(App.Current.Services)) { Parallelism = main.Settings.CopyParallelism };
         InitializeComponent();
         Title = Loc.Get("Search_Title/Text") + " - Plain Commander";
         ExtendsContentIntoTitleBar = true;

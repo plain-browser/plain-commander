@@ -1642,16 +1642,31 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         _watcher = _fs.Watch(path, OnDirectoryChanged);
     }
 
-    /// <summary>Called by the watcher on any thread; refreshes once things are quiet for <see cref="AutoRefreshDelay"/>.</summary>
+    /// <summary>A folder that never goes quiet (a log, a download) is refreshed at least this often.</summary>
+    public TimeSpan AutoRefreshLimit { get; set; } = TimeSpan.FromSeconds(2);
+
+    private long _firstChange;
+
+    /// <summary>Called by the watcher on any thread; refreshes once things are quiet for <see cref="AutoRefreshDelay"/>, or after <see cref="AutoRefreshLimit"/>.</summary>
     private void OnDirectoryChanged()
     {
+        var now = Stopwatch.GetTimestamp();
+        var first = Interlocked.CompareExchange(ref _firstChange, now, 0);
+        var left = first == 0 ? AutoRefreshLimit : AutoRefreshLimit - Stopwatch.GetElapsedTime(first, now);
+        var delay = AutoRefreshDelay;
+        if (delay != Timeout.InfiniteTimeSpan && left < delay)
+        {
+            delay = left > TimeSpan.Zero ? left : TimeSpan.Zero;
+        }
+
         var cts = new CancellationTokenSource();
         Interlocked.Exchange(ref _debounce, cts)?.Cancel();
-        _ = Task.Delay(AutoRefreshDelay, cts.Token).ContinueWith(
+        _ = Task.Delay(delay, cts.Token).ContinueWith(
             t =>
             {
                 if (!t.IsCanceled)
                 {
+                    Interlocked.Exchange(ref _firstChange, 0);
                     PostToUi(() =>
                     {
                         if (!IsLoading)

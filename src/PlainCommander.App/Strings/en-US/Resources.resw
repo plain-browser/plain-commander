@@ -184,8 +184,8 @@
   <data name="Settings_LanguageHint.Text" xml:space="preserve"><value>Of the application interface</value></data>
   <data name="Settings_LanguageSystem.Content" xml:space="preserve"><value>Use Windows setting</value></data>
   <data name="Settings_RestartNote.Message" xml:space="preserve"><value>The language changes after the application is restarted.</value></data>
-  <data name="Settings_Parallelism.Text" xml:space="preserve"><value>Parallel copying of small files</value></data>
-  <data name="Settings_ParallelismHint.Text" xml:space="preserve"><value>Threads for files under 4 MB; 1 for spinning disks, 8 for SSDs</value></data>
+  <data name="Settings_Parallelism.Text" xml:space="preserve"><value>Parallel work on small files</value></data>
+  <data name="Settings_ParallelismHint.Text" xml:space="preserve"><value>Threads for copying files under 4 MB, deleting and text search; 1 for spinning disks, 8 for SSDs</value></data>
   <data name="Cmd_History.Text" xml:space="preserve"><value>Folder history</value></data>
   <data name="Cmd_Favorites.Text" xml:space="preserve"><value>Favorite folders</value></data>
   <data name="Cmd_Swap.Text" xml:space="preserve"><value>Swap panels</value></data>

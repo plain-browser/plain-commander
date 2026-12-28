@@ -400,7 +400,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 await AfterOperationAsync(panel, result);
                 if (result.Outcome == OperationOutcome.Completed && result.Done == paths.Length && await _dialogs.ConfirmDeleteOriginalsAsync(paths.Length))
                 {
-                    var delete = new DeleteOperation(paths);
+                    var delete = new DeleteOperation(paths, Settings.CopyParallelism);
                     _ = Operations.Enqueue(delete, Texts.OperationTitle(delete.Kind, paths.Length), r => AfterOperationAsync(panel, r));
                 }
             });
@@ -426,7 +426,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             if (result.Outcome == OperationOutcome.Completed && result.Done == paths.Length && await _dialogs.ConfirmDeleteOriginalsAsync(paths.Length))
             {
                 // queued, not awaited: the queue runs it after this step finishes (waiting here would block the queue)
-                var delete = new DeleteOperation(paths);
+                var delete = new DeleteOperation(paths, Settings.CopyParallelism);
                 _ = Operations.Enqueue(delete, Texts.OperationTitle(delete.Kind, paths.Length), r => AfterOperationAsync(panel, r));
             }
         });
@@ -2118,7 +2118,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
 
         var paths = items.Select(static i => i.Entry.FullPath).ToArray();
-        IOperation operation = permanent ? new DeleteOperation(paths) : new RecycleOperation(paths, _bin);
+        IOperation operation = permanent ? new DeleteOperation(paths, Settings.CopyParallelism) : new RecycleOperation(paths, _bin);
         await Operations.Enqueue(operation, Texts.OperationTitle(operation.Kind, items.Count), result => AfterOperationAsync(panel, result));
     }
 

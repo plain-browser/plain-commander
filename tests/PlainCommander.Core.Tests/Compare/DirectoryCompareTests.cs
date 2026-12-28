@@ -62,6 +62,19 @@ public sealed class DirectoryCompareTests : IDisposable
     }
 
     [Fact]
+    public void Content_mode_finds_different_bytes_behind_the_same_size_and_time()
+    {
+        Both("same.txt", "version 1", "version 1", T0, T0);
+        Both("swapped.txt", "version 1", "version 2", T0, T0);
+
+        DirectoryCompare.Run(_l, _r, new CompareOptions()).Items.Should().BeEmpty("without the content check size and time decide");
+        DirectoryCompare.Run(_l, _r, new CompareOptions(ByContent: true)).Items.Should().BeEquivalentTo(new Dictionary<string, Difference>
+        {
+            ["swapped.txt"] = Difference.Different,
+        });
+    }
+
+    [Fact]
     public void Folders_match_by_name_and_a_file_against_a_folder_is_a_mismatch()
     {
         _s.Dir("left", "dir-both"); _s.Dir("right", "dir-both");

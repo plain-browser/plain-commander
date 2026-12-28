@@ -43,6 +43,28 @@ public sealed class FileSearchTests : IDisposable
         (await Names(new SearchCriteria(_s.Root, "*.dat", Text: "llo"))).Should().BeEmpty("files with zero bytes are binary");
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(8)]
+    public async Task Text_search_finds_every_file_with_any_number_of_readers(int parallelism)
+    {
+        for (var i = 0; i < 200; i++)
+        {
+            _s.File($"many/d{i % 5}/n{i:D3}.log", i % 2 == 0 ? "needle" : "hay");
+        }
+
+        var reports = new List<SearchProgress>();
+        var found = await FileSearch.RunAsync(new SearchCriteria(_s.Root, "*.log", Text: "needle", Parallelism: parallelism), new Inline(reports)).Select(e => e.Name).ToListAsync();
+
+        found.Should().HaveCount(100).And.OnlyHaveUniqueItems();
+        reports[^1].Matches.Should().Be(100, "the last report counts the files still being read when the walk ended");
+    }
+
+    private sealed class Inline(List<SearchProgress> reports) : IProgress<SearchProgress>
+    {
+        public void Report(SearchProgress value) => reports.Add(value);
+    }
+
     [Fact]
     public async Task Size_and_date_bounds()
     {

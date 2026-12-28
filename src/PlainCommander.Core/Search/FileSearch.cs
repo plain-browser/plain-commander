@@ -11,6 +11,7 @@ using PlainCommander.Core.Viewer;
 namespace PlainCommander.Core.Search;
 
 /// <summary>What Alt+F7 looks for. Null bounds mean "any".</summary>
+/// <param name="Parallelism">Files read at once when looking for text; 1 = one after another (spinning disks).</param>
 public sealed record SearchCriteria(
     string Root,
     string Masks = "*.*",
@@ -24,7 +25,8 @@ public sealed record SearchCriteria(
     bool IncludeHidden = false,
     bool NameRegex = false,
     bool TextRegex = false,
-    bool InArchives = false)
+    bool InArchives = false,
+    int Parallelism = Operations.TransferOperation.DefaultParallelism)
 {
     public bool HasText => !string.IsNullOrEmpty(Text);
 
@@ -85,12 +87,12 @@ public static class FileSearch
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(criteria);
-        var channel = Channel.CreateUnbounded<FileEntry>(new UnboundedChannelOptions { SingleReader = true, SingleWriter = true });
-        var producer = Task.Run(() =>
+        var channel = Channel.CreateUnbounded<FileEntry>(new UnboundedChannelOptions { SingleReader = true, SingleWriter = false });
+        var producer = Task.Run(async () =>
         {
             try
             {
-                Walk(criteria, channel.Writer, progress, cancellationToken);
+                await WalkAsync(criteria, channel.Writer, progress, cancellationToken).ConfigureAwait(false);
                 channel.Writer.Complete();
             }
             catch (Exception ex)
@@ -107,7 +109,7 @@ public static class FileSearch
         await producer.ConfigureAwait(false);
     }
 
-    private static void Walk(SearchCriteria criteria, ChannelWriter<FileEntry> output, IProgress<SearchProgress>? progress, CancellationToken token)
+    private static async Task WalkAsync(SearchCriteria criteria, ChannelWriter<FileEntry> output, IProgress<SearchProgress>? progress, CancellationToken token)
     {
         var matchesName = criteria.NameMatcher();
         var matchesLine = criteria.TextMatcher();
@@ -117,10 +119,25 @@ public static class FileSearch
             RecurseSubdirectories = false,
             AttributesToSkip = criteria.IncludeHidden ? FileAttributes.None : FileAttributes.Hidden | FileAttributes.System,
         };
+        var matches = 0;
+
+        // Reading the content is most of the work: a few files at once. Names alone stay on this thread.
+        await using var pool = matchesLine is null ? null : new Operations.WorkerPool<(FileInfo File, FileEntry Entry)>(
+            Math.Clamp(criteria.Parallelism, 1, Environment.ProcessorCount),
+            work =>
+            {
+                if (ContainsText(work.File, matchesLine, token))
+                {
+                    Interlocked.Increment(ref matches);
+                    output.TryWrite(work.Entry);
+                }
+
+                return Task.CompletedTask;
+            },
+            token);
         var stack = new Stack<string>();
         stack.Push(ExactPath.Native(criteria.Root));
         var folders = 0;
-        var matches = 0;
         var lastReport = DateTime.UtcNow;
         while (stack.Count > 0)
         {
@@ -155,7 +172,7 @@ public static class FileSearch
 
                 if (!isDir && criteria.InArchives && ArchivePath.IsArchiveName(child.Name))
                 {
-                    matches += SearchArchive(ExactPath.Display(child.FullName), criteria, matchesName, matchesLine, output, token);
+                    Interlocked.Add(ref matches, SearchArchive(ExactPath.Display(child.FullName), criteria, matchesName, matchesLine, output, token));
                 }
 
                 if (!matchesName(child.Name))
@@ -195,13 +212,7 @@ public static class FileSearch
                     continue;
                 }
 
-                if (!isDir && matchesLine is not null && !ContainsText((FileInfo)child, matchesLine, token))
-                {
-                    continue;
-                }
-
-                matches++;
-                output.TryWrite(new FileEntry
+                var found = new FileEntry
                 {
                     Name = child.Name,
                     FullPath = ExactPath.Display(child.FullName),
@@ -209,8 +220,21 @@ public static class FileSearch
                     Size = isDir ? 0 : ((FileInfo)child).Length,
                     Modified = modified,
                     Attributes = child.Attributes,
-                });
+                };
+                if (!isDir && pool is not null)
+                {
+                    await pool.AddAsync(((FileInfo)child, found)).ConfigureAwait(false);
+                    continue;
+                }
+
+                Interlocked.Increment(ref matches);
+                output.TryWrite(found);
             }
+        }
+
+        if (pool is not null)
+        {
+            await pool.CompleteAsync().ConfigureAwait(false);
         }
 
         progress?.Report(new SearchProgress(folders, matches, string.Empty));

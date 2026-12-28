@@ -184,8 +184,8 @@
   <data name="Settings_LanguageHint.Text" xml:space="preserve"><value>Interfejs aplikacji</value></data>
   <data name="Settings_LanguageSystem.Content" xml:space="preserve"><value>Jak w Windows</value></data>
   <data name="Settings_RestartNote.Message" xml:space="preserve"><value>Zmiana języka zadziała po ponownym uruchomieniu aplikacji.</value></data>
-  <data name="Settings_Parallelism.Text" xml:space="preserve"><value>Równoległe kopiowanie małych plików</value></data>
-  <data name="Settings_ParallelismHint.Text" xml:space="preserve"><value>Liczba wątków dla plików poniżej 4 MB; 1 dla dysków talerzowych, 8 dla SSD</value></data>
+  <data name="Settings_Parallelism.Text" xml:space="preserve"><value>Równoległa praca na małych plikach</value></data>
+  <data name="Settings_ParallelismHint.Text" xml:space="preserve"><value>Liczba wątków przy kopiowaniu plików poniżej 4 MB, usuwaniu i szukaniu tekstu; 1 dla dysków talerzowych, 8 dla SSD</value></data>
   <data name="Cmd_History.Text" xml:space="preserve"><value>Historia katalogów</value></data>
   <data name="Cmd_Favorites.Text" xml:space="preserve"><value>Ulubione katalogi</value></data>
   <data name="Cmd_Swap.Text" xml:space="preserve"><value>Zamień panele</value></data>

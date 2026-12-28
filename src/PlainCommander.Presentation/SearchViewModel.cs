@@ -21,6 +21,9 @@ public sealed partial class SearchViewModel : ObservableObject, IDisposable
         _icons = icons;
     }
 
+    /// <summary>Files read at once when looking for text (the setting for parallel copying).</summary>
+    public int Parallelism { get; init; } = Core.Operations.TransferOperation.DefaultParallelism;
+
     [ObservableProperty]
     public partial string Root { get; set; }
 
@@ -94,7 +97,8 @@ public sealed partial class SearchViewModel : ObservableObject, IDisposable
         IncludeHidden,
         NameRegex,
         TextRegex,
-        InArchives);
+        InArchives,
+        Parallelism);
 
     /// <summary>Runs the search; results arrive on the caller's context, so bind straight to <see cref="Results"/>.</summary>
     public async Task StartAsync()

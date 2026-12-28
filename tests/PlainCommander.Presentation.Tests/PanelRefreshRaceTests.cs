@@ -45,6 +45,25 @@ public sealed class PanelRefreshRaceTests : IDisposable
         _panel.Items.Select(i => i.Name).Should().Contain(["old.txt", "new.txt"]);
     }
 
+    [Fact]
+    public async Task Regression_a_folder_that_never_goes_quiet_is_still_refreshed()
+    {
+        // Every change started the wait anew, so a log written several times a second kept new files invisible.
+        _panel.AutoRefreshDelay = TimeSpan.FromSeconds(30);
+        _panel.AutoRefreshLimit = TimeSpan.FromMilliseconds(300);
+        await _panel.NavigateAsync(_tree.Root);
+        _tree.File("new.txt");
+
+        var until = DateTime.UtcNow.AddSeconds(10);
+        while (_panel.Items.All(i => i.Name != "new.txt") && DateTime.UtcNow < until)
+        {
+            _disk.RaiseChanged();
+            await Task.Delay(20, TestContext.Current.CancellationToken);
+        }
+
+        _panel.Items.Select(i => i.Name).Should().Contain("new.txt");
+    }
+
     private static async Task WaitForAsync(Func<bool> condition)
     {
         var until = DateTime.UtcNow.AddSeconds(5);
